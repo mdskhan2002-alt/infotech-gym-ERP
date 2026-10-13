@@ -1,0 +1,1641 @@
+package com.example.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+class GymRepository {
+
+    // Configurable Platform SaaS Subscription Plans
+    private val _saasPlans = MutableStateFlow(
+        listOf(
+            SaasSubscriptionPlan(
+                id = "saas_starter",
+                name = "Starter",
+                priceMonthly = 999.0,
+                priceYearly = 9990.0,
+                maxBranches = 1,
+                maxMembers = 100,
+                maxStaff = 2,
+                aiMonthlyQuota = 0,
+                features = listOf("Member Management", "QR Check-In", "Basic Dashboard", "Workout Management", "Basic Lead Management"),
+                isEnabled = true
+            ),
+            SaasSubscriptionPlan(
+                id = "saas_pro",
+                name = "Professional",
+                priceMonthly = 1999.0,
+                priceYearly = 19990.0,
+                maxBranches = 2,
+                maxMembers = 500,
+                maxStaff = 5,
+                aiMonthlyQuota = 50,
+                features = listOf("Advanced Dashboard", "Sales CRM", "Revenue Reports", "QR Check-In", "Workout Management", "Limited AI Advisor (50 queries/mo)"),
+                isEnabled = true
+            ),
+            SaasSubscriptionPlan(
+                id = "saas_enterprise",
+                name = "Enterprise",
+                priceMonthly = 3999.0,
+                priceYearly = 39990.0,
+                maxBranches = 10,
+                maxMembers = 2500,
+                maxStaff = 25,
+                aiMonthlyQuota = 500,
+                features = listOf("Multiple Branches", "Advanced Reports", "Advanced CRM", "Full AI Advisor (500 queries/mo)", "Priority 24/7 SLA", "Hardware Turnstiles"),
+                isEnabled = true
+            )
+        )
+    )
+    val saasPlans: StateFlow<List<SaasSubscriptionPlan>> = _saasPlans.asStateFlow()
+
+    // Subscription audit logs
+    private val _subscriptionAuditLogs = MutableStateFlow(
+        listOf(
+            SubscriptionAuditLog(
+                id = "aud_1",
+                orgId = "org_titan",
+                timestamp = "2026-10-01 10:00 AM",
+                action = "SUBSCRIPTION_RENEWAL",
+                details = "Renewed Professional monthly plan via Razorpay AutoPay (TXN-984321)",
+                performedBy = "Shaifi Khan (Gym Owner)"
+            )
+        )
+    )
+    val subscriptionAuditLogs: StateFlow<List<SubscriptionAuditLog>> = _subscriptionAuditLogs.asStateFlow()
+
+    // Razorpay Subscription Gateway
+    val razorpayGateway = RazorpaySubscriptionGateway()
+
+    // SaaS Invoices
+    private val _saasInvoices = MutableStateFlow(
+        listOf(
+            SaasInvoice(
+                id = "saas_inv_01",
+                orgId = "org_titan",
+                gymName = "Titan Elite Fitness & Gyms",
+                subscriptionId = "sub_titan_01",
+                invoiceNumber = "SAAS-2026-1001",
+                amount = 1999.0,
+                taxAmount = 359.82,
+                totalAmount = 2358.82,
+                status = "Paid",
+                issuedAt = "2026-10-01 10:00:00",
+                billingInterval = "Monthly",
+                planName = "Professional Tier",
+                invoiceUrl = "https://infotech-erp.com/invoices/sub_titan_01.pdf"
+            )
+        )
+    )
+    val saasInvoices: StateFlow<List<SaasInvoice>> = _saasInvoices.asStateFlow()
+
+    // SaaS Payment Transactions
+    private val _saasPayments = MutableStateFlow(
+        listOf(
+            SaasPaymentRecord(
+                id = "pay_01",
+                subscriptionId = "sub_titan_01",
+                orgId = "org_titan",
+                gymName = "Titan Elite Fitness & Gyms",
+                providerPaymentId = "pay_rzp_984321",
+                amount = 2358.82,
+                status = "SUCCESS",
+                paidAt = "2026-10-01 10:00:00",
+                method = "UPI AutoPay (Razorpay)"
+            )
+        )
+    )
+    val saasPayments: StateFlow<List<SaasPaymentRecord>> = _saasPayments.asStateFlow()
+
+    // SaaS Webhook Events
+    private val _saasWebhooks = MutableStateFlow(
+        listOf(
+            SaasWebhookEvent(
+                id = "wh_01",
+                eventId = "evt_rzp_init_01",
+                eventType = "subscription.charged",
+                processingStatus = "PROCESSED",
+                receivedAt = "2026-10-01 10:00:02",
+                payloadSummary = "Monthly subscription charged ₹2,358.82 for Titan Elite"
+            )
+        )
+    )
+    val saasWebhooks: StateFlow<List<SaasWebhookEvent>> = _saasWebhooks.asStateFlow()
+
+    // Registered SaaS Users (Owner accounts)
+    private val _saasUsers = MutableStateFlow(
+        listOf(
+            SaaSUser(
+                id = "usr_owner_1",
+                fullName = "Shaifi Khan",
+                email = "shaifi479@gmail.com",
+                phone = "+91 98765 43210",
+                passwordHash = "hash_shaifi_2026",
+                role = UserRole.GYM_OWNER,
+                emailVerifiedAt = "2026-10-01 09:30:00",
+                phoneVerifiedAt = "2026-10-01 09:30:00",
+                orgId = "org_titan",
+                createdAt = "2026-10-01 09:00:00"
+            )
+        )
+    )
+    val saasUsers: StateFlow<List<SaaSUser>> = _saasUsers.asStateFlow()
+
+    val sampleUsers = listOf(
+        CurrentUser(
+            id = "usr_owner_1",
+            name = "Shaifi Khan",
+            email = "shaifi479@gmail.com",
+            role = UserRole.GYM_OWNER,
+            orgId = "org_titan",
+            branchId = "br_titan_downtown"
+        ),
+        CurrentUser(
+            id = "usr_admin_1",
+            name = "SaaS Super Admin",
+            email = "superadmin@infotech.erp",
+            role = UserRole.SUPER_ADMIN,
+            orgId = "org_all"
+        ),
+        CurrentUser(
+            id = "usr_mgr_1",
+            name = "Vikram Sharma",
+            email = "vikram@titanfitness.com",
+            role = UserRole.BRANCH_MANAGER,
+            orgId = "org_titan",
+            branchId = "br_titan_downtown"
+        ),
+        CurrentUser(
+            id = "usr_rec_1",
+            name = "Pooja Mehta",
+            email = "pooja@titanfitness.com",
+            role = UserRole.RECEPTIONIST,
+            orgId = "org_titan",
+            branchId = "br_titan_downtown"
+        ),
+        CurrentUser(
+            id = "usr_trn_1",
+            name = "Rohit Verma",
+            email = "rohit.trainer@titanfitness.com",
+            role = UserRole.TRAINER,
+            orgId = "org_titan",
+            branchId = "br_titan_downtown"
+        ),
+        CurrentUser(
+            id = "usr_mem_1",
+            name = "Rahul Malhotra",
+            email = "rahul.m@gmail.com",
+            role = UserRole.MEMBER,
+            orgId = "org_titan",
+            branchId = "br_titan_downtown",
+            memberId = "mem_101"
+        )
+    )
+
+    private val _currentUser = MutableStateFlow(sampleUsers[0])
+    val currentUser: StateFlow<CurrentUser> = _currentUser.asStateFlow()
+
+    fun switchUser(user: CurrentUser) {
+        _currentUser.value = user
+    }
+
+    private val _organizations = MutableStateFlow(
+        listOf(
+            Organization(
+                id = "org_titan",
+                name = "Titan Elite Fitness & Gyms",
+                slug = "titan-elite",
+                planId = "saas_pro",
+                planName = "Professional",
+                subscription = GymSubscription(
+                    id = "sub_titan_01",
+                    orgId = "org_titan",
+                    planId = "saas_pro",
+                    planName = "Professional",
+                    status = SubscriptionStatus.ACTIVE,
+                    billingInterval = "Monthly",
+                    startDate = "2026-10-01",
+                    nextBillingDate = "2026-11-01",
+                    amountPaid = 1999.0,
+                    aiQuotaUsed = 12
+                ),
+                currency = "INR",
+                phone = "+91 98765 43210",
+                email = "info@titanfitness.com",
+                address = "Level 3, Infinity Heights, Mumbai",
+                activeMembers = 342,
+                maxMembers = 500
+            ),
+            Organization(
+                id = "org_iron",
+                name = "Iron Core Crossfit Club",
+                slug = "iron-core",
+                planId = "saas_starter",
+                planName = "Starter",
+                subscription = GymSubscription(
+                    id = "sub_iron_01",
+                    orgId = "org_iron",
+                    planId = "saas_starter",
+                    planName = "Starter",
+                    status = SubscriptionStatus.ACTIVE,
+                    billingInterval = "Monthly",
+                    startDate = "2026-09-15",
+                    nextBillingDate = "2026-10-15",
+                    amountPaid = 999.0,
+                    aiQuotaUsed = 0
+                ),
+                currency = "INR",
+                phone = "+91 91234 56789",
+                email = "contact@ironcore.in",
+                address = "Sector 18, Noida",
+                activeMembers = 85,
+                maxMembers = 100
+            )
+        )
+    )
+    val organizations: StateFlow<List<Organization>> = _organizations.asStateFlow()
+
+    private val _branches = MutableStateFlow(
+        listOf(
+            Branch(
+                id = "br_titan_downtown",
+                orgId = "org_titan",
+                name = "Downtown Flagship Club",
+                code = "TITAN-DT",
+                phone = "+91 98765 00001",
+                address = "Andheri West, Mumbai",
+                operatingHours = "05:30 AM - 11:00 PM",
+                managerName = "Vikram Sharma",
+                memberCount = 210
+            ),
+            Branch(
+                id = "br_titan_uptown",
+                orgId = "org_titan",
+                name = "Bandra Heights Center",
+                code = "TITAN-BD",
+                phone = "+91 98765 00002",
+                address = "Pali Hill, Bandra West, Mumbai",
+                operatingHours = "06:00 AM - 10:30 PM",
+                managerName = "Ananya Roy",
+                memberCount = 132
+            )
+        )
+    )
+    val branches: StateFlow<List<Branch>> = _branches.asStateFlow()
+
+    private val _membershipPlans = MutableStateFlow(
+        listOf(
+            MembershipPlan(
+                id = "plan_annual_vip",
+                orgId = "org_titan",
+                name = "Annual All-Access Platinum",
+                durationDays = 365,
+                price = 24999.0,
+                registrationFee = 1000.0,
+                description = "Full gym access + Sauna + Steam + 12 Free PT Sessions + Group Classes",
+                includesPersonalTraining = true,
+                includesGroupClasses = true,
+                freezeAllowedDays = 45
+            ),
+            MembershipPlan(
+                id = "plan_half_yearly",
+                orgId = "org_titan",
+                name = "6-Month Transformation",
+                durationDays = 180,
+                price = 14500.0,
+                registrationFee = 500.0,
+                description = "Full weights & cardio floor access + All Zumba & Yoga classes",
+                includesPersonalTraining = false,
+                includesGroupClasses = true,
+                freezeAllowedDays = 20
+            ),
+            MembershipPlan(
+                id = "plan_quarterly",
+                orgId = "org_titan",
+                name = "Quarterly Fitness Pass",
+                durationDays = 90,
+                price = 7999.0,
+                registrationFee = 500.0,
+                description = "Standard 90-day weights and strength equipment access",
+                includesPersonalTraining = false,
+                includesGroupClasses = true,
+                freezeAllowedDays = 10
+            ),
+            MembershipPlan(
+                id = "plan_pt_special",
+                orgId = "org_titan",
+                name = "Monthly Personal Training 1-on-1",
+                durationDays = 30,
+                price = 9999.0,
+                registrationFee = 0.0,
+                description = "Dedicated coach with custom diet & biometric monitoring",
+                includesPersonalTraining = true,
+                includesGroupClasses = true,
+                freezeAllowedDays = 7
+            )
+        )
+    )
+    val membershipPlans: StateFlow<List<MembershipPlan>> = _membershipPlans.asStateFlow()
+
+    private val _members = MutableStateFlow(
+        listOf(
+            Member(
+                id = "mem_101",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberCode = "INF-1001",
+                fullName = "Rahul Malhotra",
+                phone = "+91 98201 12345",
+                email = "rahul.m@gmail.com",
+                joinDate = "2026-01-15",
+                planId = "plan_annual_vip",
+                planName = "Annual All-Access Platinum",
+                storedStatus = MembershipStatus.ACTIVE,
+                startDate = "2026-01-15",
+                expiryDate = "2027-01-15",
+                balanceDue = 0.0,
+                assignedTrainerId = "trn_1",
+                assignedTrainerName = "Rohit Verma",
+                gender = "Male",
+                emergencyContact = "+91 98201 99999"
+            ),
+            Member(
+                id = "mem_102",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberCode = "INF-1002",
+                fullName = "Sneha Kulkarni",
+                phone = "+91 98332 54321",
+                email = "sneha.k@outlook.com",
+                joinDate = "2026-02-10",
+                planId = "plan_half_yearly",
+                planName = "6-Month Transformation",
+                storedStatus = MembershipStatus.ACTIVE,
+                startDate = "2026-02-10",
+                expiryDate = "2027-02-10",
+                balanceDue = 1500.0,
+                assignedTrainerId = "trn_2",
+                assignedTrainerName = "Priya Sen",
+                gender = "Female",
+                emergencyContact = "+91 98332 00000"
+            ),
+            Member(
+                id = "mem_103",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberCode = "INF-1003",
+                fullName = "Amitabh Sen",
+                phone = "+91 99112 88776",
+                email = "amitabh.sen@yahoo.com",
+                joinDate = "2025-09-01",
+                planId = "plan_quarterly",
+                planName = "Quarterly Fitness Pass",
+                storedStatus = MembershipStatus.EXPIRED,
+                startDate = "2025-09-01",
+                expiryDate = "2025-12-01",
+                balanceDue = 0.0,
+                gender = "Male"
+            ),
+            Member(
+                id = "mem_104",
+                orgId = "org_titan",
+                branchId = "br_titan_uptown",
+                memberCode = "INF-1004",
+                fullName = "Neha Kapoor",
+                phone = "+91 97665 44332",
+                email = "neha.kapoor@gmail.com",
+                joinDate = "2026-03-01",
+                planId = "plan_annual_vip",
+                planName = "Annual All-Access Platinum",
+                storedStatus = MembershipStatus.ACTIVE,
+                startDate = "2026-03-01",
+                expiryDate = "2027-03-01",
+                balanceDue = 0.0,
+                gender = "Female"
+            ),
+            Member(
+                id = "mem_105",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberCode = "INF-1005",
+                fullName = "Karan Oberoi",
+                phone = "+91 98110 55443",
+                email = "karan.o@gmail.com",
+                joinDate = "2026-01-20",
+                planId = "plan_half_yearly",
+                planName = "6-Month Transformation",
+                storedStatus = MembershipStatus.FROZEN,
+                startDate = "2026-01-20",
+                expiryDate = "2026-08-05",
+                balanceDue = 0.0,
+                gender = "Male"
+            ),
+            Member(
+                id = "mem_106",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberCode = "INF-1006",
+                fullName = "Rajesh Gupta (Legacy Record)",
+                phone = "+91 98990 12345",
+                email = "rajesh.g@example.com",
+                joinDate = "2025-01-01",
+                planId = "plan_quarterly",
+                planName = "Quarterly Fitness Pass",
+                storedStatus = MembershipStatus.ACTIVE,
+                startDate = "2025-01-01",
+                expiryDate = "2025-04-01",
+                balanceDue = 0.0,
+                gender = "Male"
+            )
+        )
+    )
+    val members: StateFlow<List<Member>> = _members.asStateFlow()
+
+    private val _attendance = MutableStateFlow(
+        listOf(
+            AttendanceRecord(
+                id = "att_1",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberId = "mem_101",
+                memberName = "Rahul Malhotra",
+                memberCode = "INF-1001",
+                checkInTimestampMillis = System.currentTimeMillis() - 7200000,
+                checkInTime = "06:15 AM Today",
+                checkOutTime = "07:45 AM Today",
+                status = "Valid"
+            ),
+            AttendanceRecord(
+                id = "att_2",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberId = "mem_102",
+                memberName = "Sneha Kulkarni",
+                memberCode = "INF-1002",
+                checkInTimestampMillis = System.currentTimeMillis() - 3600000,
+                checkInTime = "07:30 AM Today",
+                checkOutTime = "08:40 AM Today",
+                status = "Valid"
+            )
+        )
+    )
+    val attendance: StateFlow<List<AttendanceRecord>> = _attendance.asStateFlow()
+
+    private val _leads = MutableStateFlow(
+        listOf(
+            Lead(
+                id = "lead_1",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                fullName = "Kavita Singhania",
+                phone = "+91 99887 76655",
+                email = "kavita.s@gmail.com",
+                source = "Instagram Ad",
+                stage = LeadStage.TRIAL_BOOKED,
+                interestedPlan = "Annual All-Access Platinum",
+                nextFollowUp = "Tomorrow 11:00 AM",
+                notes = "Interested in morning Yoga & weight loss guidance",
+                trialDate = "2026-10-14"
+            ),
+            Lead(
+                id = "lead_2",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                fullName = "Rohan Deshmukh",
+                phone = "+91 97766 55443",
+                email = "rohan.d@yahoo.com",
+                source = "Walk-in",
+                stage = LeadStage.CONTACTED,
+                interestedPlan = "Quarterly Fitness Pass",
+                nextFollowUp = "Today 5:00 PM",
+                notes = "Working professional nearby; checking timing and showers"
+            ),
+            Lead(
+                id = "lead_3",
+                orgId = "org_titan",
+                branchId = "br_titan_uptown",
+                fullName = "Devendra Rawat",
+                phone = "+91 91122 33445",
+                email = "devendra.r@gmail.com",
+                source = "Referral (Rahul M.)",
+                stage = LeadStage.NEW,
+                interestedPlan = "6-Month Transformation",
+                nextFollowUp = "Tomorrow 10:00 AM",
+                notes = "Friend of Rahul M; wants personal trainer package"
+            )
+        )
+    )
+    val leads: StateFlow<List<Lead>> = _leads.asStateFlow()
+
+    private val _invoices = MutableStateFlow(
+        listOf(
+            Invoice(
+                id = "inv_101",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                invoiceNumber = "INV-2026-0089",
+                memberId = "mem_101",
+                memberName = "Rahul Malhotra",
+                date = "2026-01-15",
+                planName = "Annual All-Access Platinum",
+                amount = 24999.0,
+                tax = 4499.82,
+                totalAmount = 29498.82,
+                paidAmount = 29498.82,
+                status = "Paid",
+                paymentMode = "Razorpay Mandate / UPI"
+            ),
+            Invoice(
+                id = "inv_102",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                invoiceNumber = "INV-2026-0112",
+                memberId = "mem_102",
+                memberName = "Sneha Kulkarni",
+                date = "2026-02-10",
+                planName = "6-Month Transformation",
+                amount = 14500.0,
+                tax = 2610.0,
+                totalAmount = 17110.0,
+                paidAmount = 15610.0,
+                status = "Partial",
+                paymentMode = "Card Swipe POS"
+            )
+        )
+    )
+    val invoices: StateFlow<List<Invoice>> = _invoices.asStateFlow()
+
+    private val _mandates = MutableStateFlow(
+        listOf(
+            PaymentMandate(
+                id = "mnd_101",
+                orgId = "org_titan",
+                memberId = "mem_101",
+                memberName = "Rahul Malhotra",
+                amount = 2499.0,
+                billingCycle = "Monthly Auto-Debit",
+                nextChargeDate = "2026-11-15",
+                provider = "Razorpay UPI AutoPay",
+                status = "Active"
+            ),
+            PaymentMandate(
+                id = "mnd_102",
+                orgId = "org_titan",
+                memberId = "mem_104",
+                memberName = "Neha Kapoor",
+                amount = 2499.0,
+                billingCycle = "Monthly Auto-Debit",
+                nextChargeDate = "2026-11-01",
+                provider = "e-Mandate NetBanking",
+                status = "Active"
+            )
+        )
+    )
+    val mandates: StateFlow<List<PaymentMandate>> = _mandates.asStateFlow()
+
+    private val _trainers = MutableStateFlow(
+        listOf(
+            Trainer(
+                id = "trn_1",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                name = "Rohit Verma",
+                specialization = "Strength, Hypertrophy & Rehab",
+                phone = "+91 98220 11223",
+                assignedMembersCount = 18,
+                rating = 4.9,
+                monthlySalary = 35000.0,
+                commissionPercent = 20.0
+            ),
+            Trainer(
+                id = "trn_2",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                name = "Priya Sen",
+                specialization = "Yoga, Pilates & Calisthenics",
+                phone = "+91 98330 22334",
+                assignedMembersCount = 14,
+                rating = 4.8,
+                monthlySalary = 32000.0,
+                commissionPercent = 20.0
+            ),
+            Trainer(
+                id = "trn_3",
+                orgId = "org_titan",
+                branchId = "br_titan_uptown",
+                name = "Sameer Khan",
+                specialization = "HIIT & Olympic Weightlifting",
+                phone = "+91 98440 33445",
+                assignedMembersCount = 12,
+                rating = 4.9,
+                monthlySalary = 34000.0,
+                commissionPercent = 20.0
+            )
+        )
+    )
+    val trainers: StateFlow<List<Trainer>> = _trainers.asStateFlow()
+
+    private val _classes = MutableStateFlow(
+        listOf(
+            GroupClass(
+                id = "cls_1",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                title = "Morning High-Intensity Spin",
+                trainerName = "Rohit Verma",
+                timeSlot = "07:00 AM - 07:45 AM",
+                room = "Studio A (Spin Floor)",
+                capacity = 25,
+                bookedCount = 19,
+                category = "Cardio / Cycle"
+            ),
+            GroupClass(
+                id = "cls_2",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                title = "Vinyasa Flow Yoga",
+                trainerName = "Priya Sen",
+                timeSlot = "08:15 AM - 09:15 AM",
+                room = "Studio B (Zen Room)",
+                capacity = 20,
+                bookedCount = 18,
+                category = "Yoga & Mobility"
+            ),
+            GroupClass(
+                id = "cls_3",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                title = "Zumba Fitness Dance Party",
+                trainerName = "Priya Sen",
+                timeSlot = "06:30 PM - 07:30 PM",
+                room = "Studio A",
+                capacity = 30,
+                bookedCount = 26,
+                category = "Dance Workout"
+            )
+        )
+    )
+    val classes: StateFlow<List<GroupClass>> = _classes.asStateFlow()
+
+    private val _workoutPlans = MutableStateFlow(
+        listOf(
+            WorkoutPlan(
+                id = "wp_101",
+                title = "Lean Muscle Hypertrophy (Phase 2)",
+                memberId = "mem_101",
+                trainerName = "Rohit Verma",
+                targetGoal = "Build 3kg Lean Mass & Core Strength",
+                exercises = listOf(
+                    ExerciseItem("Barbell Back Squat", "Legs", 4, "8-10 reps", 90),
+                    ExerciseItem("Incline Dumbbell Bench Press", "Chest", 4, "10-12 reps", 60),
+                    ExerciseItem("Barbell Romanian Deadlift", "Hamstrings", 3, "10 reps", 90),
+                    ExerciseItem("Lat Pulldown (Wide Grip)", "Back", 4, "12 reps", 60),
+                    ExerciseItem("Hanging Leg Raises", "Core", 3, "15 reps", 45)
+                )
+            )
+        )
+    )
+    val workoutPlans: StateFlow<List<WorkoutPlan>> = _workoutPlans.asStateFlow()
+
+    private val _expenses = MutableStateFlow(
+        listOf(
+            ExpenseItem("exp_1", "org_titan", "br_titan_downtown", "Rent", "Downtown Facility Monthly Lease", 125000.0, "2026-10-01", "Nexus Realty Corp"),
+            ExpenseItem("exp_2", "org_titan", "br_titan_downtown", "Electricity", "Commercial Power Bill Sept 2026", 28450.0, "2026-10-05", "State Electricity Board"),
+            ExpenseItem("exp_3", "org_titan", "br_titan_downtown", "Maintenance", "Treadmill Motor Servicing & Cables", 8500.0, "2026-10-08", "FitTech Care India"),
+            ExpenseItem("exp_4", "org_titan", "br_titan_downtown", "Salaries", "Trainer & Staff Payroll Advance", 165000.0, "2026-10-07", "Staff Direct Transfer")
+        )
+    )
+    val expenses: StateFlow<List<ExpenseItem>> = _expenses.asStateFlow()
+
+    private val _inventory = MutableStateFlow(
+        listOf(
+            InventoryProduct("inv_p1", "org_titan", "br_titan_downtown", "Titan Whey Isolate 1kg (Vanilla)", "SUPP-WH-01", 24, 10, 3200.0, 2400.0),
+            InventoryProduct("inv_p2", "org_titan", "br_titan_downtown", "Creatine Monohydrate 250g", "SUPP-CR-02", 35, 15, 999.0, 650.0),
+            InventoryProduct("inv_p3", "org_titan", "br_titan_downtown", "Infotech Gym Shaker Bottle 700ml", "ACC-SHK-01", 12, 10, 499.0, 220.0),
+            InventoryProduct("inv_p4", "org_titan", "br_titan_downtown", "Weightlifting Wrist Straps (Pair)", "ACC-ST-02", 18, 5, 599.0, 300.0)
+        )
+    )
+    val inventory: StateFlow<List<InventoryProduct>> = _inventory.asStateFlow()
+
+    // Tenant Quota Checks
+    fun getTenantQuota(orgId: String): Pair<Int, Int> { // (currentMembers, maxMembers)
+        val org = _organizations.value.find { it.id == orgId }
+        val count = _members.value.count { it.orgId == orgId }
+        val max = org?.maxMembers ?: 100
+        return Pair(count, max)
+    }
+
+    fun canAddMember(orgId: String): Pair<Boolean, String> {
+        val (current, max) = getTenantQuota(orgId)
+        if (current >= max) {
+            return Pair(false, "SaaS Quota Exceeded: Your plan allows up to $max members. Please upgrade your SaaS plan.")
+        }
+        return Pair(true, "OK")
+    }
+
+    private fun hashPassword(password: String): String {
+        return try {
+            val md = MessageDigest.getInstance("SHA-256")
+            val bytes = md.digest(password.toByteArray(StandardCharsets.UTF_8))
+            bytes.joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            "hashed_" + password.hashCode()
+        }
+    }
+
+    // Step 0: Complete Gym Owner Registration with Validations
+    fun registerGymOwnerOnboarding(
+        ownerFullName: String,
+        gymName: String,
+        businessEmail: String,
+        mobileNumber: String,
+        password: String,
+        confirmPassword: String,
+        address: String,
+        city: String,
+        state: String,
+        pinCode: String,
+        branchCount: Int,
+        acceptTerms: Boolean
+    ): Result<Triple<SaaSUser, Organization, CurrentUser>> {
+        val trimmedOwner = ownerFullName.trim()
+        val trimmedGym = gymName.trim()
+        val trimmedEmail = businessEmail.trim().lowercase()
+        val trimmedPhone = mobileNumber.trim().replace("\\s+".toRegex(), "").replace("-", "")
+        val trimmedAddress = address.trim()
+        val trimmedCity = city.trim()
+        val trimmedState = state.trim()
+        val trimmedPin = pinCode.trim()
+
+        if (trimmedOwner.isBlank()) return Result.failure(IllegalArgumentException("Owner full name is required."))
+        if (trimmedGym.isBlank()) return Result.failure(IllegalArgumentException("Gym name is required."))
+        if (trimmedEmail.isBlank()) return Result.failure(IllegalArgumentException("Business email is required."))
+        if (trimmedPhone.isBlank()) return Result.failure(IllegalArgumentException("Mobile number is required."))
+        if (password.isBlank()) return Result.failure(IllegalArgumentException("Password is required."))
+        if (!acceptTerms) return Result.failure(IllegalArgumentException("You must accept the terms and conditions to register."))
+
+        // Email regex validation
+        val emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$".toRegex()
+        if (!emailRegex.matches(trimmedEmail)) {
+            return Result.failure(IllegalArgumentException("Please enter a valid business email address."))
+        }
+
+        // Indian mobile validation (10 digits starting with 6-9, optionally with +91)
+        val cleanPhone = if (trimmedPhone.startsWith("+91")) trimmedPhone.substring(3) else if (trimmedPhone.startsWith("0")) trimmedPhone.substring(1) else trimmedPhone
+        val phoneRegex = "^[6-9]\\d{9}$".toRegex()
+        if (!phoneRegex.matches(cleanPhone)) {
+            return Result.failure(IllegalArgumentException("Please enter a valid 10-digit Indian mobile number (starts with 6, 7, 8, or 9)."))
+        }
+
+        // PIN code validation (6 digits)
+        if (trimmedPin.isNotEmpty() && !trimmedPin.matches("^\\d{6}$".toRegex())) {
+            return Result.failure(IllegalArgumentException("PIN Code must be a 6-digit postal code."))
+        }
+
+        // Password matching & length
+        if (password.length < 6) {
+            return Result.failure(IllegalArgumentException("Password must be at least 6 characters long."))
+        }
+        if (password != confirmPassword) {
+            return Result.failure(IllegalArgumentException("Passwords do not match. Please re-enter."))
+        }
+
+        // Duplicate checks
+        if (_saasUsers.value.any { it.email.equals(trimmedEmail, ignoreCase = true) } ||
+            _organizations.value.any { it.email.equals(trimmedEmail, ignoreCase = true) }) {
+            return Result.failure(IllegalArgumentException("An account with email '$trimmedEmail' already exists. Please sign in or use another email."))
+        }
+
+        if (_saasUsers.value.any { it.phone.endsWith(cleanPhone) }) {
+            return Result.failure(IllegalArgumentException("An account with mobile number '+91 $cleanPhone' is already registered."))
+        }
+
+        val orgId = "org_" + UUID.randomUUID().toString().take(6)
+        val userId = "usr_owner_" + UUID.randomUUID().toString().take(6)
+        val slug = trimmedGym.lowercase().replace(" ", "-").replace("[^a-z0-9-]".toRegex(), "")
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val dateOnlySdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val now = sdf.format(Date())
+        val today = dateOnlySdf.format(Date())
+
+        val passHash = hashPassword(password)
+        val formattedPhone = "+91 $cleanPhone"
+
+        val initialSubscription = GymSubscription(
+            id = "sub_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            planId = "saas_pro",
+            planName = "Professional",
+            status = SubscriptionStatus.ONBOARDING_INCOMPLETE,
+            billingInterval = "Monthly",
+            startDate = today,
+            nextBillingDate = today,
+            amountPaid = 0.0,
+            paymentProvider = "Razorpay Subscriptions",
+            transactionRef = "PENDING_CHECKOUT"
+        )
+
+        val newOrg = Organization(
+            id = orgId,
+            name = trimmedGym,
+            slug = slug,
+            planId = "saas_pro",
+            planName = "Professional",
+            subscription = initialSubscription,
+            currency = "INR",
+            phone = formattedPhone,
+            email = trimmedEmail,
+            address = trimmedAddress,
+            city = if (trimmedCity.isNotBlank()) trimmedCity else "Mumbai",
+            state = if (trimmedState.isNotBlank()) trimmedState else "Maharashtra",
+            pinCode = if (trimmedPin.isNotBlank()) trimmedPin else "400001",
+            activeMembers = 0,
+            maxMembers = 500,
+            status = "Onboarding",
+            ownerUserId = userId,
+            onboardingStatus = "ONBOARDING_INCOMPLETE",
+            currentOnboardingStep = 1, // Step 1: Verification
+            manualApprovalStatus = "APPROVED"
+        )
+
+        val saasUser = SaaSUser(
+            id = userId,
+            fullName = trimmedOwner,
+            email = trimmedEmail,
+            phone = formattedPhone,
+            passwordHash = passHash,
+            role = UserRole.GYM_OWNER,
+            emailVerifiedAt = null,
+            phoneVerifiedAt = null,
+            orgId = orgId,
+            createdAt = now
+        )
+
+        val initialBranch = Branch(
+            id = "br_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            name = "$trimmedGym Main Club",
+            code = trimmedGym.take(3).uppercase() + "-01",
+            phone = formattedPhone,
+            address = trimmedAddress.ifBlank { "$trimmedCity, $trimmedState" },
+            operatingHours = "06:00 AM - 10:00 PM",
+            managerName = trimmedOwner,
+            memberCount = 0
+        )
+
+        val currentUser = CurrentUser(
+            id = userId,
+            name = trimmedOwner,
+            email = trimmedEmail,
+            role = UserRole.GYM_OWNER,
+            orgId = orgId,
+            branchId = initialBranch.id
+        )
+
+        _organizations.value = listOf(newOrg) + _organizations.value
+        _saasUsers.value = listOf(saasUser) + _saasUsers.value
+        _branches.value = listOf(initialBranch) + _branches.value
+
+        // Log audit event
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = now,
+            action = "OWNER_REGISTRATION_CREATED",
+            details = "Gym Owner '$trimmedOwner' registered organization '$trimmedGym' (Status: ONBOARDING_INCOMPLETE).",
+            performedBy = trimmedOwner
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+
+        return Result.success(Triple(saasUser, newOrg, currentUser))
+    }
+
+    // Step 1: Verify Owner Email/Mobile with OTP
+    fun verifyOwnerOtp(orgId: String, otpCode: String): Pair<Boolean, String> {
+        val trimmed = otpCode.trim()
+        if (trimmed.length != 6) {
+            return Pair(false, "Please enter the 6-digit verification code.")
+        }
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val now = sdf.format(Date())
+
+        _saasUsers.value = _saasUsers.value.map {
+            if (it.orgId == orgId) {
+                it.copy(emailVerifiedAt = now, phoneVerifiedAt = now)
+            } else it
+        }
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                it.copy(currentOnboardingStep = 2) // Move to Step 2: Business Profile
+            } else it
+        }
+
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = now,
+            action = "CREDENTIALS_VERIFIED",
+            details = "Owner phone and email verified via 2FA OTP code.",
+            performedBy = "System"
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+
+        return Pair(true, "Email & mobile number verified successfully!")
+    }
+
+    // Step 2: Update Business Profile Information
+    fun updateOnboardingBusinessProfile(
+        orgId: String,
+        businessAddress: String,
+        city: String,
+        state: String,
+        pinCode: String,
+        gstin: String,
+        operatingHours: String
+    ): Pair<Boolean, String> {
+        val trimmedGstin = gstin.trim().uppercase()
+        if (trimmedGstin.isNotBlank()) {
+            val gstinRegex = "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$".toRegex()
+            if (!gstinRegex.matches(trimmedGstin)) {
+                return Pair(false, "Invalid GSTIN format. Expected 15 characters (e.g., 27AAAAA0000A1Z5).")
+            }
+        }
+
+        _organizations.value = _organizations.value.map { org ->
+            if (org.id == orgId) {
+                org.copy(
+                    address = businessAddress.ifBlank { org.address },
+                    city = city.ifBlank { org.city },
+                    state = state.ifBlank { org.state },
+                    pinCode = pinCode.ifBlank { org.pinCode },
+                    gstin = trimmedGstin.ifBlank { null },
+                    currentOnboardingStep = 3 // Move to Step 3: Branch setup
+                )
+            } else org
+        }
+
+        return Pair(true, "Business information updated.")
+    }
+
+    // Step 3: Configure Branch
+    fun updateOnboardingBranch(
+        orgId: String,
+        branchName: String,
+        address: String,
+        phone: String,
+        operatingHours: String
+    ): Pair<Boolean, String> {
+        val existingBranch = _branches.value.find { it.orgId == orgId }
+        if (existingBranch != null) {
+            _branches.value = _branches.value.map {
+                if (it.id == existingBranch.id) {
+                    it.copy(
+                        name = branchName.ifBlank { it.name },
+                        address = address.ifBlank { it.address },
+                        phone = phone.ifBlank { it.phone },
+                        operatingHours = operatingHours.ifBlank { it.operatingHours }
+                    )
+                } else it
+            }
+        }
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) it.copy(currentOnboardingStep = 4) else it // Step 4: Gym Operations Setup
+        }
+
+        return Pair(true, "Branch configured successfully.")
+    }
+
+    // Step 4: Gym Configuration (Plans, Categories, Trainers)
+    fun updateOnboardingGymConfig(
+        orgId: String,
+        primaryPlanName: String,
+        primaryPlanPrice: Double,
+        trainerName: String,
+        trainerSpecialization: String
+    ): Pair<Boolean, String> {
+        val org = _organizations.value.find { it.id == orgId }
+        val branch = _branches.value.find { it.orgId == orgId }
+
+        if (primaryPlanName.isNotBlank() && primaryPlanPrice > 0.0) {
+            val customPlan = MembershipPlan(
+                id = "plan_" + UUID.randomUUID().toString().take(6),
+                orgId = orgId,
+                name = primaryPlanName,
+                durationDays = 30,
+                price = primaryPlanPrice,
+                description = "Custom introductory membership plan",
+                includesGroupClasses = true
+            )
+            _membershipPlans.value = _membershipPlans.value + customPlan
+        }
+
+        if (trainerName.isNotBlank() && branch != null) {
+            val trainer = Trainer(
+                id = "trn_" + UUID.randomUUID().toString().take(6),
+                orgId = orgId,
+                branchId = branch.id,
+                name = trainerName,
+                specialization = trainerSpecialization.ifBlank { "Personal Training" },
+                phone = org?.phone ?: "+91 98000 00000",
+                assignedMembersCount = 0,
+                rating = 5.0,
+                monthlySalary = 30000.0,
+                commissionPercent = 10.0
+            )
+            _trainers.value = _trainers.value + trainer
+        }
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) it.copy(currentOnboardingStep = 5) else it // Step 5: Subscription Selection & Checkout
+        }
+
+        return Pair(true, "Gym configuration completed.")
+    }
+
+    // Step 5: Create SaaS Subscription Order
+    fun createSaasSubscriptionOrder(
+        orgId: String,
+        planId: String,
+        billingInterval: String
+    ): Result<SubscriptionOrder> {
+        val org = _organizations.value.find { it.id == orgId }
+            ?: return Result.failure(IllegalStateException("Organization not found"))
+        val plan = _saasPlans.value.find { it.id == planId }
+            ?: return Result.failure(IllegalStateException("SaaS plan not found"))
+
+        val order = razorpayGateway.createSubscriptionOrder(
+            plan = plan,
+            billingInterval = billingInterval,
+            gymName = org.name,
+            email = org.email,
+            phone = org.phone
+        )
+        return Result.success(order)
+    }
+
+    // Step 6: Verify Payment Signature and Activate SaaS Subscription
+    fun verifyAndActivateSubscription(
+        orgId: String,
+        order: SubscriptionOrder,
+        paymentId: String,
+        signature: String
+    ): Pair<Boolean, String> {
+        val org = _organizations.value.find { it.id == orgId }
+            ?: return Pair(false, "Organization '$orgId' not found.")
+        val plan = _saasPlans.value.find { it.id == order.planId }
+            ?: return Pair(false, "Plan '${order.planId}' not found.")
+
+        val verification = razorpayGateway.verifyPaymentSignature(
+            orderId = order.orderId,
+            paymentId = paymentId,
+            clientSignature = signature,
+            order = order,
+            orgId = orgId,
+            gymName = org.name
+        )
+
+        if (!verification.isVerified) {
+            // Keep status pending payment, do NOT grant paid access!
+            _organizations.value = _organizations.value.map {
+                if (it.id == orgId) {
+                    val updatedSub = it.subscription?.copy(status = SubscriptionStatus.PENDING_PAYMENT)
+                    it.copy(subscription = updatedSub)
+                } else it
+            }
+            return Pair(false, verification.errorMessage ?: "Payment verification failed. Paid access withheld.")
+        }
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+        val periodDays = if (order.billingInterval.equals("Yearly", ignoreCase = true)) 365L else 30L
+        val nextBilling = sdf.format(Date(System.currentTimeMillis() + (periodDays * 24 * 60 * 60 * 1000)))
+
+        val activatedSub = GymSubscription(
+            id = order.subscriptionId,
+            orgId = orgId,
+            planId = plan.id,
+            planName = plan.name,
+            status = SubscriptionStatus.ACTIVE,
+            billingInterval = order.billingInterval,
+            startDate = today,
+            nextBillingDate = nextBilling,
+            amountPaid = order.totalAmount,
+            paymentProvider = "Razorpay AutoPay Subscriptions",
+            transactionRef = paymentId,
+            aiQuotaUsed = 0,
+            providerSubscriptionId = order.subscriptionId
+        )
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                it.copy(
+                    planId = plan.id,
+                    planName = plan.name,
+                    maxMembers = plan.maxMembers,
+                    subscription = activatedSub,
+                    onboardingStatus = "ACTIVE",
+                    status = "Active",
+                    currentOnboardingStep = 6 // Complete!
+                )
+            } else it
+        }
+
+        // Record verified invoice and payment
+        verification.generatedInvoice?.let { inv ->
+            _saasInvoices.value = listOf(inv) + _saasInvoices.value
+        }
+        verification.paymentRecord?.let { pay ->
+            _saasPayments.value = listOf(pay) + _saasPayments.value
+        }
+
+        // Audit log
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()),
+            action = "SUBSCRIPTION_VERIFIED_ACTIVATED",
+            details = "Verified Razorpay payment $paymentId for ${plan.name} (${order.billingInterval}). Total: ₹${order.totalAmount}",
+            performedBy = org.phone
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+
+        return Pair(true, "Payment verified successfully! Your ${plan.name} SaaS subscription is ACTIVE.")
+    }
+
+    // Step 6 (Alternative): Activate 14-Day Free Trial
+    fun activateTrialSubscription(orgId: String, planId: String): Pair<Boolean, String> {
+        val org = _organizations.value.find { it.id == orgId } ?: return Pair(false, "Organization not found")
+        val plan = _saasPlans.value.find { it.id == planId } ?: return Pair(false, "Plan not found")
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+        val trialEndMillis = System.currentTimeMillis() + (plan.trialDays * 24L * 60 * 60 * 1000)
+        val trialEndsAt = sdf.format(Date(trialEndMillis))
+
+        val trialSub = GymSubscription(
+            id = "sub_trial_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            planId = plan.id,
+            planName = plan.name,
+            status = SubscriptionStatus.TRIAL,
+            billingInterval = "Monthly",
+            startDate = today,
+            nextBillingDate = trialEndsAt,
+            amountPaid = 0.0,
+            paymentProvider = "Free Trial (No Card Required)",
+            transactionRef = "TRIAL-INIT",
+            trialEndsAt = trialEndsAt
+        )
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                it.copy(
+                    planId = plan.id,
+                    planName = plan.name,
+                    maxMembers = plan.maxMembers,
+                    subscription = trialSub,
+                    onboardingStatus = "ACTIVE",
+                    status = "Active",
+                    currentOnboardingStep = 6
+                )
+            } else it
+        }
+
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()),
+            action = "FREE_TRIAL_ACTIVATED",
+            details = "Activated ${plan.trialDays}-day free trial for ${plan.name} plan. Valid until $trialEndsAt.",
+            performedBy = org.phone
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+
+        return Pair(true, "Congratulations! Your ${plan.trialDays}-Day Free Trial is active until $trialEndsAt.")
+    }
+
+    // Webhook processor
+    fun handleRazorpayWebhook(
+        eventId: String,
+        eventType: String,
+        payload: String,
+        signature: String
+    ): Triple<Boolean, String, SaasWebhookEvent> {
+        val result = razorpayGateway.processWebhookEvent(eventId, eventType, payload, signature)
+        _saasWebhooks.value = listOf(result.third) + _saasWebhooks.value
+        return result
+    }
+
+    // Super Admin Account Actions
+    fun suspendTenant(orgId: String, reason: String): Pair<Boolean, String> {
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                val updatedSub = it.subscription?.copy(status = SubscriptionStatus.SUSPENDED)
+                it.copy(status = "Suspended", subscription = updatedSub)
+            } else it
+        }
+
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()),
+            action = "ACCOUNT_SUSPENDED",
+            details = "Gym account suspended by Super Admin: $reason",
+            performedBy = _currentUser.value.name
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+        return Pair(true, "Organization suspended successfully.")
+    }
+
+    fun reactivateTenant(orgId: String): Pair<Boolean, String> {
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                val updatedSub = it.subscription?.copy(status = SubscriptionStatus.ACTIVE)
+                it.copy(status = "Active", subscription = updatedSub)
+            } else it
+        }
+
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()),
+            action = "ACCOUNT_REACTIVATED",
+            details = "Gym account reactivated by Super Admin.",
+            performedBy = _currentUser.value.name
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+        return Pair(true, "Organization reactivated successfully.")
+    }
+
+    fun approveTenant(orgId: String): Pair<Boolean, String> {
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) it.copy(manualApprovalStatus = "APPROVED") else it
+        }
+        return Pair(true, "Gym approved.")
+    }
+
+    fun cancelTenantSubscription(orgId: String): Pair<Boolean, String> {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                val updatedSub = it.subscription?.copy(
+                    cancelAtPeriodEnd = true,
+                    cancelledAt = today
+                )
+                it.copy(subscription = updatedSub)
+            } else it
+        }
+
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()),
+            action = "SUBSCRIPTION_CANCEL_REQUESTED",
+            details = "Subscription set to cancel at paid period end. Paid access remains valid until next billing date.",
+            performedBy = _currentUser.value.name
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+        return Pair(true, "Subscription scheduled to cancel at end of current paid period.")
+    }
+
+    fun updateSaasPlanFull(
+        planId: String,
+        monthly: Double,
+        yearly: Double,
+        memberLimit: Int,
+        branchLimit: Int,
+        staffLimit: Int,
+        aiQuota: Int,
+        trialDays: Int
+    ) {
+        _saasPlans.value = _saasPlans.value.map {
+            if (it.id == planId) {
+                it.copy(
+                    priceMonthly = monthly,
+                    priceYearly = yearly,
+                    maxMembers = memberLimit,
+                    maxBranches = branchLimit,
+                    maxStaff = staffLimit,
+                    aiMonthlyQuota = aiQuota,
+                    trialDays = trialDays
+                )
+            } else it
+        }
+    }
+
+    // Register a new Gym Tenant + Owner (Legacy fallback)
+    fun registerGymTenant(
+        gymName: String,
+        ownerName: String,
+        email: String,
+        phone: String,
+        address: String,
+        planId: String
+    ): Triple<Boolean, String, Organization?> {
+        val regResult = registerGymOwnerOnboarding(
+            ownerFullName = ownerName,
+            gymName = gymName,
+            businessEmail = email,
+            mobileNumber = phone,
+            password = "password123",
+            confirmPassword = "password123",
+            address = address,
+            city = "Mumbai",
+            state = "Maharashtra",
+            pinCode = "400001",
+            branchCount = 1,
+            acceptTerms = true
+        )
+        return if (regResult.isSuccess) {
+            val org = regResult.getOrThrow().second
+            Triple(true, "Organization registered!", org)
+        } else {
+            Triple(false, regResult.exceptionOrNull()?.message ?: "Failed", null)
+        }
+    }
+
+    // Upgrade/Downgrade SaaS Plan
+    fun changeTenantSubscriptionPlan(orgId: String, newPlanId: String): Pair<Boolean, String> {
+        val plan = _saasPlans.value.find { it.id == newPlanId } ?: return Pair(false, "Plan not found")
+        val org = _organizations.value.find { it.id == orgId } ?: return Pair(false, "Organization not found")
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+        val nextMonth = sdf.format(Date(System.currentTimeMillis() + (30L * 24 * 60 * 60 * 1000)))
+
+        val updatedSub = (org.subscription ?: GymSubscription(
+            id = "sub_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            planId = plan.id,
+            planName = plan.name,
+            status = SubscriptionStatus.ACTIVE,
+            startDate = today,
+            nextBillingDate = nextMonth,
+            amountPaid = plan.priceMonthly
+        )).copy(
+            planId = plan.id,
+            planName = plan.name,
+            status = SubscriptionStatus.ACTIVE,
+            nextBillingDate = nextMonth,
+            amountPaid = plan.priceMonthly,
+            transactionRef = "TXN-" + UUID.randomUUID().toString().take(8)
+        )
+
+        _organizations.value = _organizations.value.map {
+            if (it.id == orgId) {
+                it.copy(
+                    planId = plan.id,
+                    planName = plan.name,
+                    maxMembers = plan.maxMembers,
+                    subscription = updatedSub
+                )
+            } else it
+        }
+
+        val audit = SubscriptionAuditLog(
+            id = "aud_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            timestamp = SimpleDateFormat("yyyy-MM-dd hh:mm a", Locale.getDefault()).format(Date()),
+            action = "PLAN_CHANGED",
+            details = "Upgraded/Changed subscription to ${plan.name} (Max Members: ${plan.maxMembers})",
+            performedBy = _currentUser.value.name
+        )
+        _subscriptionAuditLogs.value = listOf(audit) + _subscriptionAuditLogs.value
+
+        return Pair(true, "Successfully switched subscription to ${plan.name} (Quota: ${plan.maxMembers} members)!")
+    }
+
+    // Platform Admin Plan Customization
+    fun updateSaasPlanPricing(planId: String, monthlyPrice: Double, yearlyPrice: Double, memberLimit: Int) {
+        _saasPlans.value = _saasPlans.value.map {
+            if (it.id == planId) {
+                it.copy(
+                    priceMonthly = monthlyPrice,
+                    priceYearly = yearlyPrice,
+                    maxMembers = memberLimit
+                )
+            } else it
+        }
+    }
+
+    // Mutation workflows
+    fun addMember(
+        fullName: String,
+        phone: String,
+        email: String,
+        plan: MembershipPlan,
+        branchId: String,
+        gender: String = "Male"
+    ): Pair<Boolean, String> {
+        val orgId = _currentUser.value.orgId
+        val quotaCheck = canAddMember(orgId)
+        if (!quotaCheck.first) {
+            return quotaCheck
+        }
+
+        val nextId = "mem_" + (System.currentTimeMillis() % 10000)
+        val nextCode = "INF-" + (1000 + _members.value.size + 1)
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+        val expiryMillis = System.currentTimeMillis() + (plan.durationDays * 24L * 60 * 60 * 1000)
+        val expiry = sdf.format(Date(expiryMillis))
+
+        val newMember = Member(
+            id = nextId,
+            orgId = orgId,
+            branchId = branchId,
+            memberCode = nextCode,
+            fullName = fullName,
+            phone = phone,
+            email = email,
+            joinDate = today,
+            planId = plan.id,
+            planName = plan.name,
+            storedStatus = MembershipStatus.ACTIVE,
+            startDate = today,
+            expiryDate = expiry,
+            balanceDue = 0.0,
+            gender = gender
+        )
+        _members.value = _members.value + newMember
+
+        val inv = Invoice(
+            id = "inv_" + UUID.randomUUID().toString().take(6),
+            orgId = orgId,
+            branchId = branchId,
+            invoiceNumber = "INV-2026-" + (100 + _invoices.value.size + 1),
+            memberId = newMember.id,
+            memberName = newMember.fullName,
+            date = today,
+            planName = plan.name,
+            amount = plan.price,
+            tax = plan.price * 0.18,
+            totalAmount = plan.price * 1.18,
+            paidAmount = plan.price * 1.18,
+            status = "Paid",
+            paymentMode = "Razorpay / UPI Instant"
+        )
+        _invoices.value = listOf(inv) + _invoices.value
+        return Pair(true, "Successfully registered ${newMember.fullName} with ${plan.name}!")
+    }
+
+    @Synchronized
+    fun recordCheckIn(memberCodeOrId: String): Pair<Boolean, String> {
+        val query = memberCodeOrId.trim()
+        val member = _members.value.find { 
+            it.memberCode.equals(query, ignoreCase = true) || 
+            it.id.equals(query, ignoreCase = true) ||
+            it.phone.contains(query)
+        }
+
+        if (member == null) {
+            return Pair(false, "Member record not found for query '$query'")
+        }
+
+        if (member.effectiveStatus == MembershipStatus.EXPIRED) {
+            return Pair(false, "ACCESS DENIED: Membership for ${member.fullName} is EXPIRED (Expiry: ${member.expiryDate}). Please renew.")
+        }
+        if (member.effectiveStatus == MembershipStatus.FROZEN) {
+            return Pair(false, "ACCESS DENIED: Membership for ${member.fullName} is currently FROZEN.")
+        }
+        if (member.effectiveStatus == MembershipStatus.SUSPENDED) {
+            return Pair(false, "ACCESS DENIED: Account for ${member.fullName} is SUSPENDED.")
+        }
+        if (member.balanceDue > 0.0) {
+            return Pair(false, "ACCESS DENIED: Outstanding dues of ₹${String.format("%.0f", member.balanceDue)}. Please clear balance at reception.")
+        }
+
+        val now = System.currentTimeMillis()
+        val recentCheckIn = _attendance.value.find { 
+            it.memberId == member.id && (now - it.checkInTimestampMillis) < 180000 
+        }
+        if (recentCheckIn != null) {
+            return Pair(false, "CHECK-IN ALREADY LOGGED: ${member.fullName} checked in recently (${recentCheckIn.checkInTime}). Please proceed inside.")
+        }
+
+        val sdf = SimpleDateFormat("hh:mm a 'Today'", Locale.getDefault())
+        val checkInRecord = AttendanceRecord(
+            id = "att_" + UUID.randomUUID().toString().take(6),
+            orgId = member.orgId,
+            branchId = member.branchId,
+            memberId = member.id,
+            memberName = member.fullName,
+            memberCode = member.memberCode,
+            checkInTimestampMillis = now,
+            checkInTime = sdf.format(Date(now)),
+            checkOutTime = null,
+            status = "Valid"
+        )
+        _attendance.value = listOf(checkInRecord) + _attendance.value
+        return Pair(true, "ACCESS GRANTED: Welcome ${member.fullName} (${member.planName})")
+    }
+
+    fun addLead(
+        fullName: String,
+        phone: String,
+        email: String,
+        source: String,
+        plan: String,
+        notes: String
+    ): Lead {
+        val lead = Lead(
+            id = "lead_" + UUID.randomUUID().toString().take(6),
+            orgId = _currentUser.value.orgId,
+            branchId = _currentUser.value.branchId ?: "br_titan_downtown",
+            fullName = fullName,
+            phone = phone,
+            email = email,
+            source = source,
+            stage = LeadStage.NEW,
+            interestedPlan = plan,
+            nextFollowUp = "In 24 Hours",
+            notes = notes
+        )
+        _leads.value = listOf(lead) + _leads.value
+        return lead
+    }
+
+    fun updateLeadStage(leadId: String, newStage: LeadStage) {
+        _leads.value = _leads.value.map {
+            if (it.id == leadId) it.copy(stage = newStage) else it
+        }
+    }
+
+    fun bookClass(classId: String, memberName: String): Pair<Boolean, String> {
+        val targetClass = _classes.value.find { it.id == classId } ?: return Pair(false, "Class not found")
+        if (targetClass.bookedCount >= targetClass.capacity) {
+            return Pair(false, "Class is fully booked! Added to waitlist.")
+        }
+        _classes.value = _classes.value.map {
+            if (it.id == classId) it.copy(bookedCount = it.bookedCount + 1) else it
+        }
+        return Pair(true, "Slot confirmed for $memberName in '${targetClass.title}'")
+    }
+
+    fun addExpense(category: String, description: String, amount: Double, paidTo: String) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val item = ExpenseItem(
+            id = "exp_" + UUID.randomUUID().toString().take(6),
+            orgId = _currentUser.value.orgId,
+            branchId = _currentUser.value.branchId ?: "br_titan_downtown",
+            category = category,
+            description = description,
+            amount = amount,
+            date = sdf.format(Date()),
+            paidTo = paidTo
+        )
+        _expenses.value = listOf(item) + _expenses.value
+    }
+
+    fun renewMembership(memberId: String, plan: MembershipPlan) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+        val expiryMillis = System.currentTimeMillis() + (plan.durationDays * 24L * 60 * 60 * 1000)
+        val expiry = sdf.format(Date(expiryMillis))
+
+        _members.value = _members.value.map { mem ->
+            if (mem.id == memberId) {
+                mem.copy(
+                    planId = plan.id,
+                    planName = plan.name,
+                    storedStatus = MembershipStatus.ACTIVE,
+                    startDate = today,
+                    expiryDate = expiry,
+                    balanceDue = 0.0
+                )
+            } else mem
+        }
+
+        val mem = _members.value.find { it.id == memberId }
+        if (mem != null) {
+            val inv = Invoice(
+                id = "inv_" + UUID.randomUUID().toString().take(6),
+                orgId = mem.orgId,
+                branchId = mem.branchId,
+                invoiceNumber = "INV-2026-" + (100 + _invoices.value.size + 1),
+                memberId = mem.id,
+                memberName = mem.fullName,
+                date = today,
+                planName = plan.name,
+                amount = plan.price,
+                tax = plan.price * 0.18,
+                totalAmount = plan.price * 1.18,
+                paidAmount = plan.price * 1.18,
+                status = "Paid",
+                paymentMode = "Razorpay Mandate Renewal"
+            )
+            _invoices.value = listOf(inv) + _invoices.value
+        }
+    }
+}

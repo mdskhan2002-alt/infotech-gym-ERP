@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Gym Barbell & Hexagon Emblem for Infotech Gym ERP -->
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M54,20L78,34L78,62L54,76L30,62L30,34z" />
+    <!-- Barbell weights and bar in gold/white -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M38,44h32v8H38z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,40h4v16h-4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,40h4v16h-4z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M30,42h4v12h-4z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M74,42h4v12h-4z" />
+    <!-- Text ERP badge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,60h20v4H44z" />
+</vector>

@@ -1,0 +1,6 @@
+{
+  "name": "Infotech Gym ERP",
+  "description": "Multi-tenant Gym Management CRM & ERP SaaS with member portal, check-in, billing, sales CRM, trainers & operations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
