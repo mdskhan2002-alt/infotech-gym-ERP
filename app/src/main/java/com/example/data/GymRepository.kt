@@ -189,12 +189,21 @@ class GymRepository {
         ),
         CurrentUser(
             id = "usr_mem_1",
-            name = "Rahul Malhotra",
+            name = "Rahul Malhotra (Active Member)",
             email = "rahul.m@gmail.com",
             role = UserRole.MEMBER,
             orgId = "org_titan",
             branchId = "br_titan_downtown",
             memberId = "mem_101"
+        ),
+        CurrentUser(
+            id = "usr_mem_6",
+            name = "Rajesh Gupta (Expired Member)",
+            email = "rajesh.g@example.com",
+            role = UserRole.MEMBER,
+            orgId = "org_titan",
+            branchId = "br_titan_downtown",
+            memberId = "mem_106"
         )
     )
 
@@ -1491,11 +1500,16 @@ class GymRepository {
     }
 
     @Synchronized
-    fun recordCheckIn(memberCodeOrId: String): Pair<Boolean, String> {
+    fun recordCheckIn(
+        memberCodeOrId: String,
+        method: String = "QR Scan",
+        targetBranchId: String? = null
+    ): Pair<Boolean, String> {
         val query = memberCodeOrId.trim()
         val member = _members.value.find { 
             it.memberCode.equals(query, ignoreCase = true) || 
             it.id.equals(query, ignoreCase = true) ||
+            it.qrToken.equals(query, ignoreCase = true) ||
             it.phone.contains(query)
         }
 
@@ -1503,17 +1517,9 @@ class GymRepository {
             return Pair(false, "Member record not found for query '$query'")
         }
 
-        if (member.effectiveStatus == MembershipStatus.EXPIRED) {
-            return Pair(false, "ACCESS DENIED: Membership for ${member.fullName} is EXPIRED (Expiry: ${member.expiryDate}). Please renew.")
-        }
-        if (member.effectiveStatus == MembershipStatus.FROZEN) {
-            return Pair(false, "ACCESS DENIED: Membership for ${member.fullName} is currently FROZEN.")
-        }
-        if (member.effectiveStatus == MembershipStatus.SUSPENDED) {
-            return Pair(false, "ACCESS DENIED: Account for ${member.fullName} is SUSPENDED.")
-        }
-        if (member.balanceDue > 0.0) {
-            return Pair(false, "ACCESS DENIED: Outstanding dues of ₹${String.format("%.0f", member.balanceDue)}. Please clear balance at reception.")
+        val accessCheck = MembershipStatusManager.evaluateCheckInAccess(member)
+        if (!accessCheck.isAllowed) {
+            return Pair(false, accessCheck.reason)
         }
 
         val now = System.currentTimeMillis()
@@ -1528,13 +1534,14 @@ class GymRepository {
         val checkInRecord = AttendanceRecord(
             id = "att_" + UUID.randomUUID().toString().take(6),
             orgId = member.orgId,
-            branchId = member.branchId,
+            branchId = targetBranchId ?: member.branchId,
             memberId = member.id,
             memberName = member.fullName,
             memberCode = member.memberCode,
             checkInTimestampMillis = now,
             checkInTime = sdf.format(Date(now)),
             checkOutTime = null,
+            method = method,
             status = "Valid"
         )
         _attendance.value = listOf(checkInRecord) + _attendance.value

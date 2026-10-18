@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.*
+import com.example.ui.components.RechartsMembershipTrendsCard
 import com.example.ui.theme.*
 
 @Composable
@@ -47,6 +48,10 @@ fun DashboardScreen(
     val frozenMembers = filteredMembers.count { it.effectiveStatus == MembershipStatus.FROZEN }
 
     var quickCheckInQuery by remember { mutableStateOf("") }
+    var trendRangeMonths by remember { mutableStateOf(6) }
+    val membershipTrends = remember(selectedBranchId, members, trendRangeMonths) {
+        viewModel.getMonthlyMembershipTrends(selectedBranchId, trendRangeMonths)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -199,6 +204,16 @@ fun DashboardScreen(
                     onClick = { onNavigate(GymNavDestination.BILLING) }
                 )
             }
+        }
+
+        // Data Visualization: Monthly Membership Trends and Churn Rate (Recharts Component)
+        item {
+            RechartsMembershipTrendsCard(
+                trends = membershipTrends,
+                selectedRangeMonths = trendRangeMonths,
+                onRangeSelected = { trendRangeMonths = it },
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
         }
 
         // Quick Navigation Launchpad

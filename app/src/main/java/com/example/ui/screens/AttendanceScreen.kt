@@ -97,6 +97,18 @@ fun AttendanceScreen(viewModel: GymViewModel) {
                         Text("Grant", maxLines = 1)
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                FilledTonalButton(
+                    onClick = { viewModel.navigateTo(GymNavDestination.QR_SCANNER) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_self_service_kiosk_btn")
+                ) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Launch Self-Service QR Scanner Kiosk")
+                }
             }
         }
 

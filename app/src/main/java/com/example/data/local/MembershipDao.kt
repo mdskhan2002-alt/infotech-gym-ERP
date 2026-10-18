@@ -28,6 +28,18 @@ interface MembershipDao {
     @Query("SELECT * FROM memberships WHERE memberCode = :query OR id = :query OR phone = :query LIMIT 1")
     suspend fun findMembershipForCheckIn(query: String): MembershipEntity?
 
+    @Query("SELECT * FROM memberships WHERE orgId = :orgId AND (memberCode = :query OR id = :query OR phone = :query) LIMIT 1")
+    suspend fun findMembershipForCheckInByOrg(orgId: String, query: String): MembershipEntity?
+
+    @Query("SELECT * FROM memberships WHERE orgId = :orgId AND id = :id LIMIT 1")
+    suspend fun getMembershipByIdAndOrg(orgId: String, id: String): MembershipEntity?
+
+    @Query("SELECT * FROM memberships WHERE orgId = :orgId ORDER BY fullName ASC")
+    suspend fun getMembershipsListByOrg(orgId: String): List<MembershipEntity>
+
+    @Query("DELETE FROM memberships WHERE orgId = :orgId")
+    suspend fun clearByOrg(orgId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMembership(membership: MembershipEntity)
 

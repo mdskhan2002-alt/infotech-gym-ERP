@@ -36,12 +36,20 @@ class LocalMembershipRepository(private val membershipDao: MembershipDao) {
         return membershipDao.getMembershipById(id)?.toDomainModel()
     }
 
+    suspend fun getMemberByIdAndOrg(orgId: String, id: String): Member? {
+        return membershipDao.getMembershipByIdAndOrg(orgId, id)?.toDomainModel()
+    }
+
     suspend fun getMemberByCode(code: String): Member? {
         return membershipDao.getMembershipByCode(code)?.toDomainModel()
     }
 
     suspend fun findForCheckIn(query: String): Member? {
         return membershipDao.findMembershipForCheckIn(query.trim())?.toDomainModel()
+    }
+
+    suspend fun findForCheckInByOrg(orgId: String, query: String): Member? {
+        return membershipDao.findMembershipForCheckInByOrg(orgId, query.trim())?.toDomainModel()
     }
 
     suspend fun insertMember(member: Member) {

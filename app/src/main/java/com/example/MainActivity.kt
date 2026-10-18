@@ -31,7 +31,13 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 val database = remember { GymAppDatabase.getDatabase(context) }
                 val localRepo = remember { LocalMembershipRepository(database.membershipDao()) }
-                val viewModel = remember { GymViewModel(localMembershipRepository = localRepo) }
+                val backupManager = remember { com.example.data.local.DatabaseBackupManager(database) }
+                val viewModel = remember {
+                    GymViewModel(
+                        localMembershipRepository = localRepo,
+                        databaseBackupManager = backupManager
+                    )
+                }
                 MainApp(gymViewModel = viewModel)
             }
         }
@@ -97,6 +103,12 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = { gymViewModel.navigateTo(GymNavDestination.QR_SCANNER) },
+                            modifier = Modifier.testTag("topbar_qr_scanner_btn")
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "QR Self Check-In", tint = MaterialTheme.colorScheme.primary)
+                        }
                         IconButton(
                             onClick = { gymViewModel.navigateTo(GymNavDestination.AUDIO_TRANSCRIBE) },
                             modifier = Modifier.testTag("topbar_transcribe_audio_btn")
@@ -182,6 +194,10 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                     GymNavDestination.CLASSES -> ClassesTrainersScreen(viewModel = gymViewModel)
                     GymNavDestination.OPERATIONS -> OperationsScreen(viewModel = gymViewModel)
                     GymNavDestination.MEMBER_PORTAL -> MemberPortalScreen(viewModel = gymViewModel)
+                    GymNavDestination.QR_SCANNER -> QrCheckInScannerScreen(
+                        viewModel = gymViewModel,
+                        onNavigateBack = { gymViewModel.navigateTo(GymNavDestination.DASHBOARD) }
+                    )
                     GymNavDestination.SAAS_ADMIN -> SaasAdminScreen(viewModel = gymViewModel)
                     GymNavDestination.SAAS_BILLING -> SaasBillingScreen(viewModel = gymViewModel)
                     GymNavDestination.ONBOARDING -> GymOwnerOnboardingScreen(

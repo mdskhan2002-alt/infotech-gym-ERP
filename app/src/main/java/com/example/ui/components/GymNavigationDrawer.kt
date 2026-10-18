@@ -162,6 +162,12 @@ fun GymNavigationDrawerContent(
                 onClick = { onSelectNav(GymNavDestination.ATTENDANCE); onCloseDrawer() }
             )
             GymDrawerItem(
+                label = "QR Self Check-In Kiosk",
+                icon = Icons.Default.CameraAlt,
+                selected = currentNav == GymNavDestination.QR_SCANNER,
+                onClick = { onSelectNav(GymNavDestination.QR_SCANNER); onCloseDrawer() }
+            )
+            GymDrawerItem(
                 label = "Sales & Leads Pipeline",
                 icon = Icons.Default.TrendingUp,
                 selected = currentNav == GymNavDestination.CRM_LEADS,
@@ -193,6 +199,12 @@ fun GymNavigationDrawerContent(
             icon = Icons.Default.Person,
             selected = currentNav == GymNavDestination.MEMBER_PORTAL,
             onClick = { onSelectNav(GymNavDestination.MEMBER_PORTAL); onCloseDrawer() }
+        )
+        GymDrawerItem(
+            label = "Turnstile QR Scanner",
+            icon = Icons.Default.QrCodeScanner,
+            selected = currentNav == GymNavDestination.QR_SCANNER,
+            onClick = { onSelectNav(GymNavDestination.QR_SCANNER); onCloseDrawer() }
         )
 
         // SaaS & Onboarding links

@@ -12,9 +12,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.ExpenseItem
 import com.example.data.InventoryProduct
+import com.example.ui.theme.Emerald500
 import com.example.ui.theme.Rose500
 import com.example.ui.theme.Teal600
 
@@ -22,8 +25,17 @@ import com.example.ui.theme.Teal600
 fun OperationsScreen(viewModel: GymViewModel) {
     val expenses by viewModel.expenses.collectAsState()
     val inventory by viewModel.inventory.collectAsState()
+    val currentUser by viewModel.currentUser.collectAsState()
+    val lastBackup by viewModel.lastBackupPayload.collectAsState()
+    val backupStatusMessage by viewModel.backupStatusMessage.collectAsState()
+    val isBackupInProgress by viewModel.isBackupOperationInProgress.collectAsState()
+
+    val canManageBackups = viewModel.hasPermission(com.example.data.AppPermission.BACKUP_RESTORE_DATA)
+
     var selectedTab by remember { mutableStateOf(0) }
     var showAddExpenseDialog by remember { mutableStateOf(false) }
+    var showRestoreDialog by remember { mutableStateOf(false) }
+    var restoreJsonInput by remember { mutableStateOf("") }
 
     Scaffold(
         floatingActionButton = {
@@ -55,57 +67,276 @@ fun OperationsScreen(viewModel: GymViewModel) {
                     onClick = { selectedTab = 1 },
                     text = { Text("Store & Inventory (${inventory.size})") }
                 )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = { Text("Backups & DR") }
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (selectedTab == 0) {
-                // Total expenses header
-                val totalExpense = expenses.sumOf { it.amount }
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+            when (selectedTab) {
+                0 -> {
+                    // Total expenses header
+                    val totalExpense = expenses.sumOf { it.amount }
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Month-To-Date Expenses", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = "₹${String.format("%.0f", totalExpense)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Rose500
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Month-To-Date Expenses", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "₹${String.format("%.0f", totalExpense)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Rose500
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(expenses, key = { it.id }) { item ->
+                            ExpenseCard(item = item)
+                        }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(expenses, key = { it.id }) { item ->
-                        ExpenseCard(item = item)
+                1 -> {
+                    // Inventory
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(inventory, key = { it.id }) { item ->
+                            InventoryCard(item = item)
+                        }
                     }
                 }
-            } else {
-                // Inventory
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(inventory, key = { it.id }) { item ->
-                        InventoryCard(item = item)
+                2 -> {
+                    // Database Migrations & Disaster Recovery
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        item {
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Database Status",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = Emerald500.copy(alpha = 0.15f)
+                                        ) {
+                                            Text(
+                                                "ROOM V2 (MIGRATED)",
+                                                color = Emerald500,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        "Tenant Isolation: Active for ${currentUser.orgId}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        "Integrity Engine: SHA-256 Cryptographic Checksum",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!canManageBackups) {
+                            item {
+                                Card(
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Rose500.copy(alpha = 0.1f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Security, contentDescription = null, tint = Rose500)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            "Access Restricted: Role '${currentUser.role.label}' does not possess BACKUP_RESTORE_DATA permissions. Contact your Gym Owner.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Rose500
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Button(
+                                        onClick = { viewModel.triggerDatabaseBackup() },
+                                        enabled = !isBackupInProgress,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("create_backup_btn")
+                                    ) {
+                                        if (isBackupInProgress) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                color = Color.White,
+                                                strokeWidth = 2.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        } else {
+                                            Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        }
+                                        Text("Create Backup")
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            restoreJsonInput = lastBackup?.rawJson ?: ""
+                                            showRestoreDialog = true
+                                        },
+                                        enabled = !isBackupInProgress,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("restore_backup_btn")
+                                    ) {
+                                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Restore Backup")
+                                    }
+                                }
+                            }
+
+                            backupStatusMessage?.let { msg ->
+                                item {
+                                    Card(
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = msg,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            lastBackup?.let { bkp ->
+                                item {
+                                    Card(
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        elevation = CardDefaults.cardElevation(2.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(14.dp)) {
+                                            Text("Latest Backup Snapshot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text("ID: ${bkp.backupId}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                            Text("Date: ${bkp.formattedDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Records: ${bkp.memberCount} members, ${bkp.attendanceCount} check-ins", style = MaterialTheme.typography.bodySmall)
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                "SHA-256 Checksum:",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                bkp.checksumSha256,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Teal600,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showRestoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false },
+            title = { Text("Restore Tenant Backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Paste verified backup JSON payload. Integrity checksum and tenant scoping will be strictly enforced prior to restoration.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = restoreJsonInput,
+                        onValueChange = { restoreJsonInput = it },
+                        label = { Text("Backup JSON Payload") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        maxLines = 10
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (restoreJsonInput.isNotBlank()) {
+                            viewModel.triggerDatabaseRestore(restoreJsonInput)
+                            showRestoreDialog = false
+                        }
+                    }
+                ) {
+                    Text("Verify & Restore")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showAddExpenseDialog) {

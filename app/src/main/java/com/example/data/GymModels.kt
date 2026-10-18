@@ -179,7 +179,8 @@ enum class MembershipStatus(val displayName: String) {
     PENDING("Pending"),
     EXPIRED("Expired"),
     FROZEN("Frozen"),
-    SUSPENDED("Suspended")
+    SUSPENDED("Suspended"),
+    UPCOMING("Upcoming")
 }
 
 data class MembershipPlan(
@@ -217,30 +218,14 @@ data class Member(
     val qrToken: String = UUID.randomUUID().toString()
 ) {
     val effectiveStatus: MembershipStatus
-        get() {
-            if (storedStatus == MembershipStatus.SUSPENDED) return MembershipStatus.SUSPENDED
-            if (storedStatus == MembershipStatus.FROZEN) return MembershipStatus.FROZEN
-            if (storedStatus == MembershipStatus.PENDING) return MembershipStatus.PENDING
-
-            try {
-                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                val todayStr = sdf.format(Date())
-                val today = sdf.parse(todayStr)
-                val expiry = sdf.parse(expiryDate)
-
-                if (today != null && expiry != null) {
-                    if (today.after(expiry)) {
-                        return MembershipStatus.EXPIRED
-                    }
-                }
-            } catch (e: Exception) {
-                // In case of unparseable date, fallback to stored status
-            }
-            return storedStatus
-        }
+        get() = MembershipStatusManager.calculateStatus(
+            storedStatus = storedStatus,
+            startDate = startDate,
+            expiryDate = expiryDate
+        )
 
     val isEligibleForAccess: Boolean
-        get() = effectiveStatus == MembershipStatus.ACTIVE && balanceDue <= 0.0
+        get() = MembershipStatusManager.evaluateCheckInAccess(this).isAllowed
 }
 
 data class AttendanceRecord(
@@ -385,3 +370,19 @@ data class SubscriptionAuditLog(
     val details: String,
     val performedBy: String
 )
+
+/**
+ * Data model for monthly membership trends and churn rate visualization.
+ */
+data class MonthlyMembershipTrend(
+    val monthKey: String,
+    val monthLabel: String,
+    val fullLabel: String,
+    val newMembers: Int,
+    val activeMembers: Int,
+    val churnedMembers: Int,
+    val churnRate: Double,
+    val retentionRate: Double,
+    val netGrowth: Int
+)
+

@@ -36,40 +36,15 @@ data class MembershipEntity(
     val qrToken: String = ""
 ) {
     /**
-     * Authoritatively calculates the effective membership status.
-     * Business rules:
-     * 1. SUSPENDED, FROZEN, PENDING states always take precedence.
-     * 2. If stored status is ACTIVE, verify expiry date against the current date.
-     * 3. An expired membership must NEVER be treated as ACTIVE even if storedStatus says ACTIVE.
+     * Authoritatively calculates the effective membership status via MembershipStatusManager.
      */
     fun calculateEffectiveStatus(referenceDate: Date = Date()): MembershipStatus {
-        val parsedStored = try {
-            MembershipStatus.valueOf(storedStatus.uppercase(Locale.getDefault()))
-        } catch (e: Exception) {
-            MembershipStatus.ACTIVE
-        }
-
-        if (parsedStored == MembershipStatus.SUSPENDED) return MembershipStatus.SUSPENDED
-        if (parsedStored == MembershipStatus.FROZEN) return MembershipStatus.FROZEN
-        if (parsedStored == MembershipStatus.PENDING) return MembershipStatus.PENDING
-
-        // Date-based expiry calculation
-        try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val todayStr = sdf.format(referenceDate)
-            val todayParsed = sdf.parse(todayStr)
-            val expiryParsed = sdf.parse(expiryDate)
-
-            if (todayParsed != null && expiryParsed != null) {
-                if (todayParsed.after(expiryParsed)) {
-                    return MembershipStatus.EXPIRED
-                }
-            }
-        } catch (e: Exception) {
-            // In case of unparseable date, fallback to stored status
-        }
-
-        return parsedStored
+        return com.example.data.MembershipStatusManager.calculateStatus(
+            storedStatusStr = storedStatus,
+            startDate = startDate,
+            expiryDate = expiryDate,
+            referenceDate = referenceDate
+        )
     }
 
     /**
