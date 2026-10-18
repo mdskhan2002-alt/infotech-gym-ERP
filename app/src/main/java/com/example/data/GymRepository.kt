@@ -461,6 +461,25 @@ class GymRepository {
                 expiryDate = "2025-04-01",
                 balanceDue = 0.0,
                 gender = "Male"
+            ),
+            Member(
+                id = "mem_sparta_101",
+                orgId = "org_sparta",
+                branchId = "br_sparta_central",
+                memberCode = "SPA-2001",
+                fullName = "Vikram Aditya",
+                phone = "+91 98765 00112",
+                email = "vikram.a@spartagym.com",
+                joinDate = "2026-02-01",
+                planId = "plan_quarterly",
+                planName = "Quarterly Fitness Pass",
+                storedStatus = MembershipStatus.ACTIVE,
+                startDate = "2026-02-01",
+                expiryDate = "2026-05-01",
+                balanceDue = 0.0,
+                assignedTrainerId = null,
+                assignedTrainerName = null,
+                gender = "Male"
             )
         )
     )

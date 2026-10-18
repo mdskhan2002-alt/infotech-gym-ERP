@@ -8,6 +8,10 @@ import org.junit.Test
 import java.util.Date
 import java.util.UUID
 
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
 /**
  * P0 Foundation & MVP Automated Test Suite.
  *
@@ -19,6 +23,8 @@ import java.util.UUID
  * 5. Cryptographic Backup & Disaster Recovery Procedures
  * 6. Membership Status & Attendance Integration
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class P0FoundationTest {
 
     // ==========================================
