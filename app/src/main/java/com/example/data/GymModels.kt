@@ -215,7 +215,8 @@ data class Member(
     val assignedTrainerName: String? = null,
     val gender: String = "Male",
     val emergencyContact: String = "",
-    val qrToken: String = UUID.randomUUID().toString()
+    val qrToken: String = UUID.randomUUID().toString(),
+    val whatsappConsent: Boolean = true
 ) {
     val effectiveStatus: MembershipStatus
         get() = MembershipStatusManager.calculateStatus(
@@ -281,7 +282,49 @@ data class Invoice(
     val totalAmount: Double,
     val paidAmount: Double,
     val status: String,
-    val paymentMode: String = "UPI / Razorpay"
+    val paymentMode: String = "UPI / Razorpay",
+    val membershipFee: Double = amount,
+    val discount: Double = 0.0,
+    val balanceDue: Double = (totalAmount - paidAmount).coerceAtLeast(0.0),
+    val recipientPhone: String = "",
+    val recipientEmail: String = "",
+    val pdfFilePath: String? = null,
+    val pdfFileName: String? = null,
+    val idempotencyKey: String = "",
+    val isReceipt: Boolean = false,
+    val receiptNumber: String? = null
+)
+
+enum class WhatsAppDeliveryStatus(val displayName: String) {
+    PENDING("Pending"),
+    SENT("Sent to Provider"),
+    DELIVERED("Delivered"),
+    READ("Read"),
+    FAILED("Failed")
+}
+
+data class WhatsAppDeliveryRecord(
+    val id: String,
+    val orgId: String,
+    val branchId: String,
+    val invoiceId: String,
+    val invoiceNumber: String,
+    val memberId: String,
+    val memberName: String,
+    val recipientPhone: String,
+    val messageText: String,
+    val pdfFileName: String,
+    val pdfFilePath: String,
+    val pdfFileSizeBytes: Long,
+    val provider: String = "WhatsApp Business Cloud API",
+    val providerMessageId: String,
+    val status: WhatsAppDeliveryStatus,
+    val sentTimestamp: Long = System.currentTimeMillis(),
+    val deliveredTimestamp: Long? = null,
+    val readTimestamp: Long? = null,
+    val failureReason: String? = null,
+    val retryCount: Int = 0,
+    val isReceipt: Boolean = false
 )
 
 data class PaymentMandate(

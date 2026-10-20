@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUser(data) {
+      return data.id is string
+        && data.email is string
+        && data.role is string
+        && data.orgId is string
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time;
+    }
+
+    function isValidInvoice(data) {
+      return data.orgId is string
+        && data.invoiceNumber is string
+        && data.memberId is string
+        && data.totalAmount is number
+        && data.status in ['Paid', 'Unpaid', 'Partial', 'Overdue', 'Refunded']
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time;
+    }
+
+    function isValidDelivery(data) {
+      return data.orgId is string
+        && data.invoiceNumber is string
+        && data.recipientPhone is string
+        && data.status in ['PENDING', 'SENT', 'DELIVERED', 'READ', 'FAILED']
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming())
+                    && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidInvoice(incoming());
+      allow update: if isAuthenticated() && isValidInvoice(incoming())
+                    && incoming().createdAt == existing().createdAt;
+      allow delete: if isAuthenticated();
+    }
+
+    match /whatsapp_deliveries/{deliveryId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidDelivery(incoming());
+      allow update: if isAuthenticated() && isValidDelivery(incoming())
+                    && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+  }
+}

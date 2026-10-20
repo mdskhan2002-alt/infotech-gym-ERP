@@ -29,7 +29,8 @@ fun GymNavigationDrawerContent(
     currentNav: GymNavDestination,
     onSelectNav: (GymNavDestination) -> Unit,
     onSwitchUser: (CurrentUser) -> Unit,
-    onCloseDrawer: () -> Unit
+    onCloseDrawer: () -> Unit,
+    onSignOut: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -269,6 +270,27 @@ fun GymNavigationDrawerContent(
                     )
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+        OutlinedButton(
+            onClick = {
+                onCloseDrawer()
+                onSignOut()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+                .testTag("drawer_sign_out_button"),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            )
+        ) {
+            Icon(Icons.Default.ExitToApp, contentDescription = "Sign Out", modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Sign Out (Staff Portal)", fontWeight = FontWeight.SemiBold)
         }
     }
 }

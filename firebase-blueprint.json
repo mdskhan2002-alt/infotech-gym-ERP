@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "user": {
+      "title": "Gym Staff User",
+      "description": "Represents an authorized gym staff member or owner with assigned role and organizational isolation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The Firebase Auth UID of the user" },
+        "email": { "type": "string", "description": "Email address of the staff member" },
+        "displayName": { "type": "string", "description": "Full name of the staff member" },
+        "role": { "type": "string", "description": "Assigned role such as GYM_OWNER, BRANCH_MANAGER, RECEPTIONIST, TRAINER, or ACCOUNTANT" },
+        "orgId": { "type": "string", "description": "Organization identifier for multi-tenant isolation" },
+        "branchId": { "type": "string", "description": "Branch identifier" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when the profile was created (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp when the profile was last updated (FieldValue.serverTimestamp())" }
+      },
+      "required": ["id", "email", "role", "orgId", "createdAt"]
+    },
+    "invoice": {
+      "title": "Gym Invoice",
+      "description": "Represents a gym membership or service invoice with billing details and WhatsApp delivery metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique invoice document ID" },
+        "orgId": { "type": "string", "description": "Organization identifier for tenant isolation" },
+        "branchId": { "type": "string", "description": "Branch identifier" },
+        "invoiceNumber": { "type": "string", "description": "Formatted invoice number (e.g. GYM-INV-2026-0001)" },
+        "memberId": { "type": "string", "description": "Member ID" },
+        "memberName": { "type": "string", "description": "Member's full name" },
+        "recipientPhone": { "type": "string", "description": "Recipient WhatsApp phone number with country code" },
+        "membershipPlan": { "type": "string", "description": "Name of the membership plan or service" },
+        "membershipFee": { "type": "number", "description": "Base fee before discount" },
+        "discount": { "type": "number", "description": "Discount applied" },
+        "totalAmount": { "type": "number", "description": "Net payable amount" },
+        "paidAmount": { "type": "number", "description": "Amount paid so far" },
+        "balanceDue": { "type": "number", "description": "Remaining unpaid balance" },
+        "status": { "type": "string", "enum": ["Paid", "Unpaid", "Partial", "Overdue", "Refunded"], "description": "Payment status" },
+        "invoiceDate": { "type": "string", "description": "Invoice issuance date" },
+        "paymentMethod": { "type": "string", "description": "Mode of payment" },
+        "isReceipt": { "type": "boolean", "description": "True if full payment received and verified as a receipt" },
+        "receiptNumber": { "type": "string", "description": "Official receipt number if paid" },
+        "whatsappDeliveryStatus": { "type": "string", "enum": ["PENDING", "SENT", "DELIVERED", "READ", "FAILED"], "description": "WhatsApp delivery status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp created on server" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp updated on server" }
+      },
+      "required": ["orgId", "invoiceNumber", "memberId", "totalAmount", "status", "createdAt"]
+    },
+    "whatsappDelivery": {
+      "title": "WhatsApp Delivery Record",
+      "description": "Audit record of WhatsApp text and PDF document dispatches with delivery status tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique delivery record ID" },
+        "orgId": { "type": "string", "description": "Organization identifier" },
+        "branchId": { "type": "string", "description": "Branch identifier" },
+        "invoiceNumber": { "type": "string", "description": "Associated invoice number" },
+        "recipientPhone": { "type": "string", "description": "Destination phone number" },
+        "recipientName": { "type": "string", "description": "Recipient member name" },
+        "messageType": { "type": "string", "description": "INVOICE_BILL or PAYMENT_RECEIPT" },
+        "provider": { "type": "string", "description": "WhatsApp Business Cloud API or authorized gateway" },
+        "status": { "type": "string", "enum": ["PENDING", "SENT", "DELIVERED", "READ", "FAILED"], "description": "Delivery status" },
+        "messageId": { "type": "string", "description": "Provider message tracking ID" },
+        "documentAttached": { "type": "boolean", "description": "True if PDF attachment was sent" },
+        "sentAt": { "type": "string", "description": "Sent timestamp" },
+        "deliveredAt": { "type": "string", "description": "Delivery confirmation timestamp" },
+        "readAt": { "type": "string", "description": "Read receipt timestamp" },
+        "failedReason": { "type": "string", "description": "Error reason if failed" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp created" }
+      },
+      "required": ["orgId", "invoiceNumber", "recipientPhone", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/user" },
+      "description": "User profile documents keyed by authenticated user UID."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/invoice" },
+      "description": "Gym membership and service invoices."
+    },
+    "/whatsapp_deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/whatsappDelivery" },
+      "description": "WhatsApp dispatch audit records and delivery statuses."
+    }
+  }
+}

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -58,6 +59,7 @@ class GymViewModel(
     val attendance: StateFlow<List<AttendanceRecord>> = repository.attendance
     val leads: StateFlow<List<Lead>> = repository.leads
     val invoices: StateFlow<List<Invoice>> = repository.invoices
+    val whatsappDeliveries: StateFlow<List<WhatsAppDeliveryRecord>> = repository.whatsappDeliveries
     val mandates: StateFlow<List<PaymentMandate>> = repository.mandates
     val trainers: StateFlow<List<Trainer>> = repository.trainers
     val classes: StateFlow<List<GroupClass>> = repository.classes
@@ -70,6 +72,16 @@ class GymViewModel(
     val saasPayments: StateFlow<List<SaasPaymentRecord>> = repository.saasPayments
     val saasWebhooks: StateFlow<List<SaasWebhookEvent>> = repository.saasWebhooks
     val saasUsers: StateFlow<List<SaaSUser>> = repository.saasUsers
+
+    val paymentModelSettings: StateFlow<Map<String, PaymentModelSettings>> = repository.paymentModelSettings
+    val gatewayAccounts: StateFlow<List<PaymentGatewayAccount>> = repository.gatewayAccounts
+    val paymentTransactions: StateFlow<List<PaymentTransaction>> = repository.paymentTransactions
+    val refundRecords: StateFlow<List<RefundRecord>> = repository.refundRecords
+    val settlementRecords: StateFlow<List<SettlementRecord>> = repository.settlementRecords
+    val reconciliationEntries: StateFlow<List<ReconciliationEntry>> = repository.reconciliationEntries
+    val recurringMandates: StateFlow<List<RecurringMandate>> = repository.recurringMandates
+    val paymentWebhookEvents: StateFlow<List<PaymentWebhookEvent>> = repository.paymentWebhookEvents
+    val paymentAuditLogs: StateFlow<List<PaymentAuditLog>> = repository.paymentAuditLogs
 
     private val _currentNav = MutableStateFlow(GymNavDestination.DASHBOARD)
     val currentNav: StateFlow<GymNavDestination> = _currentNav.asStateFlow()
@@ -875,6 +887,199 @@ class GymViewModel(
                 _isBackupOperationInProgress.value = false
             }
         }
+    }
+
+    /**
+     * Creates a verified invoice with duplicate prevention and generates a real PDF on disk.
+     */
+    fun createInvoice(
+        memberId: String,
+        planName: String,
+        baseAmount: Double,
+        discount: Double = 0.0,
+        paymentStatus: String = "UNPAID",
+        paymentMode: String = "UPI / Razorpay"
+    ): Pair<Boolean, String> {
+        val result = repository.createInvoice(
+            memberId = memberId,
+            planName = planName,
+            baseAmount = baseAmount,
+            discount = discount,
+            paymentStatus = paymentStatus,
+            paymentMode = paymentMode
+        )
+        showNotification(result.second)
+        return result
+    }
+
+    /**
+     * Records a payment against an invoice and updates both the record and its PDF.
+     */
+    fun recordInvoicePayment(
+        invoiceId: String,
+        amountPaid: Double,
+        paymentMode: String = "UPI / Razorpay"
+    ): Pair<Boolean, String> {
+        val result = repository.recordInvoicePayment(invoiceId, amountPaid, paymentMode)
+        showNotification(result.second)
+        return result
+    }
+
+    /**
+     * Generates an official payment receipt for a paid invoice.
+     * Enforces the policy: Do not send an unpaid invoice as a payment receipt.
+     */
+    fun generateReceipt(invoiceId: String): Pair<Boolean, String> {
+        val result = repository.generateReceipt(invoiceId)
+        showNotification(result.second)
+        return result
+    }
+
+    /**
+     * Dispatches invoice text + PDF document attachment via WhatsApp Business Cloud API.
+     */
+    fun dispatchInvoiceWhatsApp(invoiceId: String): Pair<Boolean, String> {
+        val result = repository.dispatchInvoiceWhatsApp(invoiceId)
+        showNotification(result.second)
+        return result
+    }
+
+    /**
+     * Confirms delivery status from the WhatsApp provider (e.g., webhook callback).
+     * Enforces: Never claim successful delivery without provider confirmation!
+     */
+    fun confirmWhatsAppDelivery(providerMessageId: String, status: WhatsAppDeliveryStatus): Boolean {
+        val updated = repository.confirmWhatsAppDelivery(providerMessageId, status)
+        if (updated) {
+            showNotification("WhatsApp delivery status updated to ${status.displayName} for message $providerMessageId")
+        }
+        return updated
+    }
+
+    /**
+     * Resends a failed WhatsApp message by authorized staff.
+     */
+    fun resendFailedWhatsAppMessage(deliveryId: String): Pair<Boolean, String> {
+        val result = repository.resendFailedWhatsAppMessage(deliveryId)
+        showNotification(result.second)
+        return result
+    }
+
+    /**
+     * Returns the verified PDF document file on disk for downloading or previewing.
+     */
+    fun getInvoicePdfFile(invoice: Invoice): File {
+        return repository.ensurePdfGenerated(invoice)
+    }
+
+    // ==========================================
+    // DUAL PAYMENT COLLECTION ARCHITECTURE ACTIONS
+    // ==========================================
+
+    fun getActivePaymentModelSettings(): PaymentModelSettings {
+        return repository.getPaymentModelSettings(currentUser.value.orgId)
+    }
+
+    fun updatePaymentModelMode(newMode: PaymentCollectionMode): Boolean {
+        val res = repository.updatePaymentModelMode(currentUser.value.orgId, newMode, currentUser.value)
+        return if (res.isSuccess) {
+            showNotification("Payment mode updated to ${newMode.label}")
+            true
+        } else {
+            showNotification("Error: ${res.exceptionOrNull()?.message}")
+            false
+        }
+    }
+
+    fun updateCentralizedEligibility(orgId: String, isEligible: Boolean, kycVerified: Boolean): Boolean {
+        val res = repository.updateCentralizedEligibility(orgId, isEligible, kycVerified, currentUser.value)
+        return if (res.isSuccess) {
+            showNotification("Organization $orgId eligibility & KYC updated.")
+            true
+        } else {
+            showNotification("Error: ${res.exceptionOrNull()?.message}")
+            false
+        }
+    }
+
+    fun connectGatewayAccount(account: PaymentGatewayAccount): Boolean {
+        val res = repository.connectGatewayAccount(account, currentUser.value)
+        return if (res.isSuccess) {
+            showNotification("${account.provider.displayName} account connected.")
+            true
+        } else {
+            showNotification("Error: ${res.exceptionOrNull()?.message}")
+            false
+        }
+    }
+
+    fun disconnectGatewayAccount(orgId: String, provider: GatewayProvider): Boolean {
+        val res = repository.disconnectGatewayAccount(orgId, provider, currentUser.value)
+        return if (res.isSuccess) {
+            showNotification("${provider.displayName} account disconnected.")
+            true
+        } else {
+            showNotification("Error: ${res.exceptionOrNull()?.message}")
+            false
+        }
+    }
+
+    fun processInvoicePaymentViaRouter(invoiceId: String, amount: Double, paymentMethod: String): PaymentExecutionResult {
+        val result = repository.processInvoicePaymentViaRouter(invoiceId, amount, paymentMethod, currentUser.value)
+        when (result) {
+            is PaymentExecutionResult.Success -> showNotification(result.message)
+            is PaymentExecutionResult.Error -> showNotification("Payment Failed: ${result.message}")
+            is PaymentExecutionResult.RequiresAction -> showNotification("Action required: ${result.orderId}")
+        }
+        return result
+    }
+
+    fun processRefundViaRouter(transactionId: String, amount: Double, reason: String): RefundExecutionResult {
+        val result = repository.processRefundViaRouter(transactionId, amount, reason, currentUser.value)
+        when (result) {
+            is RefundExecutionResult.Success -> showNotification(result.message)
+            is RefundExecutionResult.Error -> showNotification("Refund Failed: ${result.message}")
+        }
+        return result
+    }
+
+    fun createMemberMandate(memberId: String, planId: String, authMethod: String): Boolean {
+        val res = repository.createMemberMandate(memberId, planId, authMethod, currentUser.value)
+        return if (res.isSuccess) {
+            showNotification("Recurring mandate active for ${res.getOrNull()?.memberName}")
+            true
+        } else {
+            showNotification("Error: ${res.exceptionOrNull()?.message}")
+            false
+        }
+    }
+
+    fun triggerSettlement(orgId: String, batchReference: String): Boolean {
+        val res = repository.triggerSettlementPayout(orgId, batchReference, currentUser.value)
+        return if (res.isSuccess) {
+            showNotification("Settlement batch $batchReference transferred successfully.")
+            true
+        } else {
+            showNotification("Settlement error: ${res.exceptionOrNull()?.message}")
+            false
+        }
+    }
+
+    fun runReconciliationAudit(orgId: String): List<ReconciliationEntry> {
+        val list = repository.runReconciliationAudit(orgId)
+        showNotification("Reconciliation complete: ${list.size} transactions verified.")
+        return list
+    }
+
+    fun simulateWebhookEvent(provider: GatewayProvider, eventType: String, payload: String, signature: String, secret: String): WebhookProcessingResult {
+        val res = repository.simulateWebhookEvent(provider, eventType, payload, signature, secret)
+        when (res) {
+            is WebhookProcessingResult.Success -> showNotification("Webhook verified and processed: ${res.eventType}")
+            is WebhookProcessingResult.SignatureInvalid -> showNotification("Webhook rejected: Invalid signature")
+            is WebhookProcessingResult.Duplicate -> showNotification("Duplicate webhook event ignored (${res.eventId})")
+            is WebhookProcessingResult.Ignored -> showNotification("Webhook ignored: ${res.reason}")
+        }
+        return res
     }
 }
 

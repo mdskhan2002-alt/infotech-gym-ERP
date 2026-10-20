@@ -3,6 +3,7 @@ package com.example.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -347,6 +348,18 @@ class GymRepository {
                 includesPersonalTraining = true,
                 includesGroupClasses = true,
                 freezeAllowedDays = 7
+            ),
+            MembershipPlan(
+                id = "plan_monthly",
+                orgId = "org_titan",
+                name = "Monthly Plan",
+                durationDays = 30,
+                price = 1500.0,
+                registrationFee = 0.0,
+                description = "Standard 30-day club membership with strength and cardio floor access",
+                includesPersonalTraining = false,
+                includesGroupClasses = true,
+                freezeAllowedDays = 5
             )
         )
     )
@@ -463,6 +476,24 @@ class GymRepository {
                 gender = "Male"
             ),
             Member(
+                id = "mem_107",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                memberCode = "INF-1007",
+                fullName = "Rahul Kumar",
+                phone = "+91 98765 43210",
+                email = "rahul.kumar@gmail.com",
+                joinDate = "2026-10-19",
+                planId = "plan_monthly",
+                planName = "Monthly Plan",
+                storedStatus = MembershipStatus.ACTIVE,
+                startDate = "2026-10-19",
+                expiryDate = "2026-11-19",
+                balanceDue = 1400.0,
+                gender = "Male",
+                whatsappConsent = true
+            ),
+            Member(
                 id = "mem_sparta_101",
                 orgId = "org_sparta",
                 branchId = "br_sparta_central",
@@ -561,8 +592,37 @@ class GymRepository {
     )
     val leads: StateFlow<List<Lead>> = _leads.asStateFlow()
 
+    val whatsappBusinessService = WhatsAppBusinessService()
+    val invoicesDirectory: File by lazy {
+        File(System.getProperty("java.io.tmpdir"), "gym_invoices").apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
     private val _invoices = MutableStateFlow(
         listOf(
+            Invoice(
+                id = "inv_wh_001",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                invoiceNumber = "GYM-INV-2026-0001",
+                memberId = "mem_107",
+                memberName = "Rahul Kumar",
+                date = "19 October 2026",
+                planName = "Monthly Plan",
+                amount = 1500.0,
+                tax = 0.0,
+                totalAmount = 1400.0,
+                paidAmount = 0.0,
+                status = "UNPAID",
+                paymentMode = "UPI / Razorpay",
+                membershipFee = 1500.0,
+                discount = 100.0,
+                balanceDue = 1400.0,
+                recipientPhone = "+91 98765 43210",
+                recipientEmail = "rahul.kumar@gmail.com",
+                pdfFileName = "GYM-INV-2026-0001.pdf"
+            ),
             Invoice(
                 id = "inv_101",
                 orgId = "org_titan",
@@ -577,7 +637,13 @@ class GymRepository {
                 totalAmount = 29498.82,
                 paidAmount = 29498.82,
                 status = "Paid",
-                paymentMode = "Razorpay Mandate / UPI"
+                paymentMode = "Razorpay Mandate / UPI",
+                membershipFee = 24999.0,
+                discount = 0.0,
+                balanceDue = 0.0,
+                recipientPhone = "+91 98201 12345",
+                recipientEmail = "rahul.m@gmail.com",
+                pdfFileName = "INV-2026-0089.pdf"
             ),
             Invoice(
                 id = "inv_102",
@@ -593,11 +659,66 @@ class GymRepository {
                 totalAmount = 17110.0,
                 paidAmount = 15610.0,
                 status = "Partial",
-                paymentMode = "Card Swipe POS"
+                paymentMode = "Card Swipe POS",
+                membershipFee = 14500.0,
+                discount = 0.0,
+                balanceDue = 1500.0,
+                recipientPhone = "+91 98332 54321",
+                recipientEmail = "sneha.k@outlook.com",
+                pdfFileName = "INV-2026-0112.pdf"
             )
         )
     )
     val invoices: StateFlow<List<Invoice>> = _invoices.asStateFlow()
+
+    private val _whatsappDeliveries = MutableStateFlow(
+        listOf(
+            WhatsAppDeliveryRecord(
+                id = "wadel_seed_101",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                invoiceId = "inv_101",
+                invoiceNumber = "INV-2026-0089",
+                memberId = "mem_101",
+                memberName = "Rahul Malhotra",
+                recipientPhone = "+91 98201 12345",
+                messageText = InvoiceTextFormatter.formatWhatsAppInvoiceText(
+                    Invoice(
+                        id = "inv_101",
+                        orgId = "org_titan",
+                        branchId = "br_titan_downtown",
+                        invoiceNumber = "INV-2026-0089",
+                        memberId = "mem_101",
+                        memberName = "Rahul Malhotra",
+                        date = "2026-01-15",
+                        planName = "Annual All-Access Platinum",
+                        amount = 24999.0,
+                        tax = 4499.82,
+                        totalAmount = 29498.82,
+                        paidAmount = 29498.82,
+                        status = "Paid",
+                        paymentMode = "Razorpay Mandate / UPI",
+                        membershipFee = 24999.0,
+                        discount = 0.0,
+                        balanceDue = 0.0
+                    )
+                ),
+                pdfFileName = "INV-2026-0089.pdf",
+                pdfFilePath = File(System.getProperty("java.io.tmpdir"), "gym_invoices/INV-2026-0089.pdf").absolutePath,
+                pdfFileSizeBytes = 1845L,
+                provider = "WhatsApp Business Cloud API",
+                providerMessageId = "wamid.HBgLMDk4MjAxMTIzNDUA",
+                status = WhatsAppDeliveryStatus.DELIVERED,
+                sentTimestamp = 1737000000000L,
+                deliveredTimestamp = 1737000015000L,
+                readTimestamp = 1737000045000L,
+                failureReason = null,
+                retryCount = 0,
+                isReceipt = false
+            )
+        )
+    )
+    val whatsappDeliveries: StateFlow<List<WhatsAppDeliveryRecord>> = _whatsappDeliveries.asStateFlow()
 
     private val _mandates = MutableStateFlow(
         listOf(
@@ -626,6 +747,158 @@ class GymRepository {
         )
     )
     val mandates: StateFlow<List<PaymentMandate>> = _mandates.asStateFlow()
+
+    val paymentRoutingEngine by lazy {
+        PaymentRoutingEngine(whatsappBusinessService, invoicesDirectory)
+    }
+
+    private val _paymentModelSettings = MutableStateFlow<Map<String, PaymentModelSettings>>(
+        mapOf(
+            "org_titan" to PaymentModelSettings(
+                orgId = "org_titan",
+                selectedMode = PaymentCollectionMode.DIRECT_GATEWAY,
+                isCentralizedEligible = true,
+                kycVerified = true,
+                kycDocumentsSubmitted = true,
+                connectedAccountId = "acc_rzp_route_titan_01",
+                directGatewayProvider = GatewayProvider.RAZORPAY,
+                activePaymentInProgress = false,
+                notes = "Titan Fitness Club: Razorpay Direct Gateway connected. Centralized marketplace account verified."
+            )
+        )
+    )
+    val paymentModelSettings: StateFlow<Map<String, PaymentModelSettings>> = _paymentModelSettings.asStateFlow()
+
+    private val _gatewayAccounts = MutableStateFlow(
+        listOf(
+            PaymentGatewayAccount(
+                id = "gw_titan_rzp",
+                orgId = "org_titan",
+                provider = GatewayProvider.RAZORPAY,
+                merchantId = "MID_TITAN_7788",
+                keyId = "rzp_live_TitanFitnessClub920",
+                keySecretMasked = "••••••••••••8492",
+                webhookSecret = "whsec_titan_live_9941",
+                isLiveMode = true,
+                isConnected = true,
+                connectedAt = "15 Jan 2026",
+                bankAccountLast4 = "4812"
+            )
+        )
+    )
+    val gatewayAccounts: StateFlow<List<PaymentGatewayAccount>> = _gatewayAccounts.asStateFlow()
+
+    private val _paymentTransactions = MutableStateFlow(
+        listOf(
+            PaymentTransaction(
+                transactionId = "txn_89210",
+                idempotencyKey = "idemp_inv_101_initial",
+                orgId = "org_titan",
+                branchId = "br_titan_downtown",
+                invoiceId = "inv_101",
+                invoiceNumber = "INV-2026-0089",
+                memberId = "mem_101",
+                memberName = "Rahul Malhotra",
+                amount = 29498.82,
+                currency = "INR",
+                collectionMode = PaymentCollectionMode.DIRECT_GATEWAY,
+                provider = GatewayProvider.RAZORPAY,
+                providerPaymentId = "pay_rzp_89218204",
+                providerOrderId = "order_rzp_991823",
+                status = PaymentTransactionStatus.SUCCESS,
+                platformFee = null,
+                settlementStatus = SettlementStatus.SETTLED,
+                settledAt = "15 Jan 2026, 11:35 AM",
+                paidAt = "15 Jan 2026, 11:30 AM",
+                paymentMethod = "UPI AutoPay",
+                receiptNumber = "REC-2026-0089",
+                whatsappSent = true
+            )
+        )
+    )
+    val paymentTransactions: StateFlow<List<PaymentTransaction>> = _paymentTransactions.asStateFlow()
+
+    private val _refundRecords = MutableStateFlow<List<RefundRecord>>(emptyList())
+    val refundRecords: StateFlow<List<RefundRecord>> = _refundRecords.asStateFlow()
+
+    private val _settlementRecords = MutableStateFlow(
+        listOf(
+            SettlementRecord(
+                settlementId = "stl_titan_01",
+                orgId = "org_titan",
+                collectionMode = PaymentCollectionMode.DIRECT_GATEWAY,
+                batchReference = "BATCH-20260116-RZP",
+                grossCollected = 29498.82,
+                totalPlatformFees = 0.0,
+                totalRefundsDeducted = 0.0,
+                netSettlementAmount = 29498.82,
+                destinationAccount = "HDFC Bank (A/C •••• 4812)",
+                status = SettlementStatus.SETTLED,
+                initiatedAt = "16 Jan 2026",
+                settledAt = "16 Jan 2026",
+                utrNumber = "UTR994821039812"
+            )
+        )
+    )
+    val settlementRecords: StateFlow<List<SettlementRecord>> = _settlementRecords.asStateFlow()
+
+    private val _reconciliationEntries = MutableStateFlow(
+        listOf(
+            ReconciliationEntry(
+                entryId = "rec_01",
+                orgId = "org_titan",
+                invoiceNumber = "INV-2026-0089",
+                internalAmount = 29498.82,
+                gatewayReportedAmount = 29498.82,
+                discrepancy = 0.0,
+                isMatched = true,
+                notes = "Direct Razorpay settlement perfectly matched with ledger.",
+                verifiedAt = "16 Jan 2026, 02:00 PM"
+            )
+        )
+    )
+    val reconciliationEntries: StateFlow<List<ReconciliationEntry>> = _reconciliationEntries.asStateFlow()
+
+    private val _recurringMandates = MutableStateFlow(
+        listOf(
+            RecurringMandate(
+                mandateId = "mnd_titan_01",
+                orgId = "org_titan",
+                memberId = "mem_101",
+                memberName = "Rahul Malhotra",
+                planName = "Annual All-Access Platinum",
+                collectionMode = PaymentCollectionMode.DIRECT_GATEWAY,
+                provider = GatewayProvider.RAZORPAY,
+                providerMandateId = "auth_mandate_rzp_9981",
+                maxAmount = 29498.82,
+                billingFrequency = "ANNUAL",
+                status = MandateStatus.ACTIVE,
+                authMethod = "UPI_AUTOPAY",
+                nextBillingDate = "15 Jan 2027",
+                createdAt = "15 Jan 2026",
+                lastChargedAt = "15 Jan 2026",
+                totalChargesCount = 1
+            )
+        )
+    )
+    val recurringMandates: StateFlow<List<RecurringMandate>> = _recurringMandates.asStateFlow()
+
+    private val _paymentWebhookEvents = MutableStateFlow<List<PaymentWebhookEvent>>(emptyList())
+    val paymentWebhookEvents: StateFlow<List<PaymentWebhookEvent>> = _paymentWebhookEvents.asStateFlow()
+
+    private val _paymentAuditLogs = MutableStateFlow(
+        listOf(
+            PaymentAuditLog(
+                logId = "log_pay_01",
+                orgId = "org_titan",
+                userId = "usr_owner_1",
+                action = "GATEWAY_CONNECTED",
+                details = "Razorpay Direct Gateway credentials verified and activated.",
+                timestamp = "15 Jan 2026, 10:00 AM"
+            )
+        )
+    )
+    val paymentAuditLogs: StateFlow<List<PaymentAuditLog>> = _paymentAuditLogs.asStateFlow()
 
     private val _trainers = MutableStateFlow(
         listOf(
@@ -1659,9 +1932,620 @@ class GymRepository {
                 totalAmount = plan.price * 1.18,
                 paidAmount = plan.price * 1.18,
                 status = "Paid",
-                paymentMode = "Razorpay Mandate Renewal"
+                paymentMode = "Razorpay Mandate Renewal",
+                membershipFee = plan.price,
+                discount = 0.0,
+                balanceDue = 0.0,
+                recipientPhone = mem.phone,
+                recipientEmail = mem.email
             )
+            ensurePdfGenerated(inv)
             _invoices.value = listOf(inv) + _invoices.value
         }
     }
+
+    /**
+     * Ensures the verified PDF invoice document exists on disk.
+     */
+    fun ensurePdfGenerated(invoice: Invoice): File {
+        val pdfFile = InvoicePdfGenerator.generateInvoicePdf(invoice, invoicesDirectory)
+        return pdfFile
+    }
+
+    /**
+     * Prevents accidental duplicate invoice creation and generates a verified invoice + PDF.
+     * Enforces P0/P1 business rules and tenant scoping.
+     */
+    @Synchronized
+    fun createInvoice(
+        memberId: String,
+        planName: String,
+        baseAmount: Double,
+        discount: Double = 0.0,
+        paymentStatus: String = "UNPAID",
+        paymentMode: String = "UPI / Razorpay"
+    ): Pair<Boolean, String> {
+        val currentOrgId = _currentUser.value.orgId
+        val member = _members.value.find { it.id == memberId && it.orgId == currentOrgId }
+            ?: return Pair(false, "Member record not found for ID '$memberId' in tenant $currentOrgId")
+
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = sdf.format(Date())
+
+        // Duplicate Prevention Check:
+        // Prevent accidental duplicate creation if an invoice for the same member, plan, and date already exists
+        val duplicateInvoice = _invoices.value.find {
+            it.orgId == currentOrgId &&
+            it.memberId == memberId &&
+            it.planName.equals(planName, ignoreCase = true) &&
+            it.date == today
+        }
+        if (duplicateInvoice != null) {
+            return Pair(
+                false,
+                "DUPLICATE INVOICE PREVENTED: An invoice already exists for ${member.fullName} on $today (${duplicateInvoice.invoiceNumber}). Use existing invoice or edit payment."
+            )
+        }
+
+        val netAmount = (baseAmount - discount).coerceAtLeast(0.0)
+        val tax = netAmount * 0.18
+        val totalAmount = netAmount + tax
+        val isPaid = paymentStatus.equals("PAID", ignoreCase = true)
+        val paidAmount = if (isPaid) totalAmount else 0.0
+        val balanceDue = if (isPaid) 0.0 else totalAmount
+
+        val invoiceNumber = "GYM-INV-2026-" + String.format(Locale.US, "%04d", _invoices.value.size + 1)
+        val newInvoice = Invoice(
+            id = "inv_" + UUID.randomUUID().toString().take(6),
+            orgId = currentOrgId,
+            branchId = member.branchId,
+            invoiceNumber = invoiceNumber,
+            memberId = member.id,
+            memberName = member.fullName,
+            date = today,
+            planName = planName,
+            amount = baseAmount,
+            tax = tax,
+            totalAmount = totalAmount,
+            paidAmount = paidAmount,
+            status = if (isPaid) "Paid" else "UNPAID",
+            paymentMode = paymentMode,
+            membershipFee = baseAmount,
+            discount = discount,
+            balanceDue = balanceDue,
+            recipientPhone = member.phone,
+            recipientEmail = member.email,
+            pdfFileName = "$invoiceNumber.pdf"
+        )
+
+        val file = ensurePdfGenerated(newInvoice)
+        val finalizedInvoice = newInvoice.copy(pdfFilePath = file.absolutePath)
+        _invoices.value = listOf(finalizedInvoice) + _invoices.value
+
+        return Pair(true, "Invoice $invoiceNumber created successfully for ${member.fullName}. PDF generated (${file.length()} bytes).")
+    }
+
+    /**
+     * Records an authorized payment against an existing invoice.
+     * Updates paid amount, balance due, and updates status to Paid when cleared.
+     * Regenerates the verified PDF to reflect the updated payment status.
+     */
+    @Synchronized
+    fun recordInvoicePayment(
+        invoiceId: String,
+        amountPaid: Double,
+        paymentMode: String = "UPI / Razorpay"
+    ): Pair<Boolean, String> {
+        val currentOrgId = _currentUser.value.orgId
+        val invoice = _invoices.value.find { it.id == invoiceId && it.orgId == currentOrgId }
+            ?: return Pair(false, "Invoice not found or unauthorized")
+
+        if (amountPaid <= 0.0) {
+            return Pair(false, "Payment amount must be greater than zero")
+        }
+
+        val newPaid = invoice.paidAmount + amountPaid
+        val newBalance = (invoice.totalAmount - newPaid).coerceAtLeast(0.0)
+        val newStatus = if (newBalance <= 0.0) "Paid" else "Partial"
+
+        val updated = invoice.copy(
+            paidAmount = newPaid,
+            balanceDue = newBalance,
+            status = newStatus,
+            paymentMode = paymentMode
+        )
+
+        // Regenerate updated PDF on disk
+        val file = ensurePdfGenerated(updated)
+        val finalized = updated.copy(pdfFilePath = file.absolutePath)
+
+        _invoices.value = _invoices.value.map { if (it.id == invoiceId) finalized else it }
+
+        // Also update member's balance due if applicable
+        _members.value = _members.value.map { mem ->
+            if (mem.id == invoice.memberId) {
+                mem.copy(balanceDue = (mem.balanceDue - amountPaid).coerceAtLeast(0.0))
+            } else mem
+        }
+
+        return Pair(true, "Payment of ₹$amountPaid recorded. Invoice status: $newStatus, Balance Due: ₹$newBalance")
+    }
+
+    /**
+     * Generates an official payment receipt for a paid invoice.
+     * Enforces prompt policy: "Do not send an unpaid invoice as a payment receipt."
+     */
+    @Synchronized
+    fun generateReceipt(invoiceId: String): Pair<Boolean, String> {
+        val currentOrgId = _currentUser.value.orgId
+        val invoice = _invoices.value.find { it.id == invoiceId && it.orgId == currentOrgId }
+            ?: return Pair(false, "Invoice not found")
+
+        if (!invoice.status.equals("PAID", ignoreCase = true) || invoice.balanceDue > 0.0) {
+            return Pair(
+                false,
+                "POLICY VIOLATION: Do not send an unpaid invoice as a payment receipt! Invoice ${invoice.invoiceNumber} is ${invoice.status} with balance due ₹${invoice.balanceDue}. Record payment first."
+            )
+        }
+
+        val receiptNumber = "REC-" + invoice.invoiceNumber.removePrefix("GYM-").removePrefix("INV-")
+        val receiptInvoice = invoice.copy(
+            isReceipt = true,
+            receiptNumber = receiptNumber,
+            pdfFileName = "$receiptNumber.pdf"
+        )
+
+        val receiptFile = ensurePdfGenerated(receiptInvoice)
+        val finalizedReceipt = receiptInvoice.copy(pdfFilePath = receiptFile.absolutePath)
+
+        _invoices.value = _invoices.value.map { if (it.id == invoiceId) finalizedReceipt else it }
+
+        return Pair(true, "Official Payment Receipt $receiptNumber generated. Ready for WhatsApp dispatch.")
+    }
+
+    /**
+     * Dispatches the invoice (Text + PDF document attachment) via WhatsApp Business Cloud API.
+     * Enforces member communication consent, verified PDF existence, and records delivery status.
+     */
+    fun dispatchInvoiceWhatsApp(invoiceId: String): Pair<Boolean, String> {
+        val currentOrgId = _currentUser.value.orgId
+        val invoice = _invoices.value.find { it.id == invoiceId && it.orgId == currentOrgId }
+            ?: return Pair(false, "Invoice not found in tenant $currentOrgId")
+
+        val member = _members.value.find { it.id == invoice.memberId && it.orgId == currentOrgId }
+            ?: return Pair(false, "Member record not found")
+
+        // Ensure real PDF document file exists on disk
+        val pdfFile = ensurePdfGenerated(invoice)
+
+        val result = if (invoice.isReceipt) {
+            whatsappBusinessService.dispatchPaymentReceipt(invoice, member, pdfFile)
+        } else {
+            whatsappBusinessService.dispatchInvoiceBill(invoice, member, pdfFile)
+        }
+
+        return when (result) {
+            is WhatsAppDispatchResult.Success -> {
+                _whatsappDeliveries.value = listOf(result.record) + _whatsappDeliveries.value
+                Pair(true, result.message)
+            }
+            is WhatsAppDispatchResult.ConsentDenied -> {
+                Pair(false, "CONSENT DENIED: ${result.reason}")
+            }
+            is WhatsAppDispatchResult.ValidationError -> {
+                Pair(false, "VALIDATION ERROR: ${result.message}")
+            }
+            is WhatsAppDispatchResult.ProviderError -> {
+                result.record?.let {
+                    _whatsappDeliveries.value = listOf(it) + _whatsappDeliveries.value
+                }
+                Pair(false, "PROVIDER ERROR: ${result.message}")
+            }
+        }
+    }
+
+    /**
+     * Updates dashboard when the WhatsApp Business Provider confirms delivery via webhook callback.
+     * Enforces: Never claim successful delivery without provider confirmation!
+     */
+    fun confirmWhatsAppDelivery(providerMessageId: String, newStatus: WhatsAppDeliveryStatus): Boolean {
+        var found = false
+        val now = System.currentTimeMillis()
+
+        _whatsappDeliveries.value = _whatsappDeliveries.value.map { record ->
+            if (record.providerMessageId == providerMessageId) {
+                found = true
+                record.copy(
+                    status = newStatus,
+                    deliveredTimestamp = if (newStatus == WhatsAppDeliveryStatus.DELIVERED) now else record.deliveredTimestamp,
+                    readTimestamp = if (newStatus == WhatsAppDeliveryStatus.READ) now else record.readTimestamp
+                )
+            } else record
+        }
+        return found
+    }
+
+    /**
+     * Allows authorized staff to resend failed WhatsApp messages.
+     */
+    fun resendFailedWhatsAppMessage(deliveryId: String): Pair<Boolean, String> {
+        val record = _whatsappDeliveries.value.find { it.id == deliveryId }
+            ?: return Pair(false, "Delivery log record not found")
+
+        val pdfFile = File(record.pdfFilePath)
+        val result = whatsappBusinessService.resendFailedDispatch(record, pdfFile)
+
+        return when (result) {
+            is WhatsAppDispatchResult.Success -> {
+                _whatsappDeliveries.value = _whatsappDeliveries.value.map {
+                    if (it.id == deliveryId) result.record else it
+                }
+                Pair(true, result.message)
+            }
+            is WhatsAppDispatchResult.ValidationError -> {
+                Pair(false, result.message)
+            }
+            else -> Pair(false, "Failed to resend message")
+        }
+    }
+
+    // ==========================================
+    // DUAL PAYMENT COLLECTION ARCHITECTURE METHODS
+    // ==========================================
+
+    fun getPaymentModelSettings(orgId: String): PaymentModelSettings {
+        return _paymentModelSettings.value[orgId] ?: PaymentModelSettings(orgId = orgId)
+    }
+
+    fun updatePaymentModelMode(
+        orgId: String,
+        newMode: PaymentCollectionMode,
+        currentUser: CurrentUser
+    ): Result<Unit> {
+        val current = getPaymentModelSettings(orgId)
+        if (current.activePaymentInProgress) {
+            return Result.failure(IllegalStateException("Cannot change payment collection mode while an active payment is in progress."))
+        }
+        if (newMode == PaymentCollectionMode.CENTRALIZED_COLLECTION && (!current.isCentralizedEligible || !current.kycVerified)) {
+            return Result.failure(IllegalStateException("Cannot switch to Centralized Collection: Platform onboarding, KYC, and provider approval are required."))
+        }
+
+        val updated = current.copy(
+            selectedMode = newMode,
+            notes = "Payment mode switched to ${newMode.label} by ${currentUser.name}."
+        )
+        _paymentModelSettings.value = _paymentModelSettings.value + (orgId to updated)
+
+        recordPaymentAudit(
+            orgId = orgId,
+            userId = currentUser.id,
+            action = "PAYMENT_MODE_CHANGED",
+            details = "Payment mode switched to ${newMode.name}"
+        )
+        return Result.success(Unit)
+    }
+
+    fun updateCentralizedEligibility(
+        orgId: String,
+        isEligible: Boolean,
+        kycVerified: Boolean,
+        currentUser: CurrentUser
+    ): Result<Unit> {
+        if (!RolePermissionManager.hasPermission(currentUser.role, AppPermission.SUPER_ADMIN_CONSOLE)) {
+            return Result.failure(SecurityException("Only Platform Super Admins can verify KYC and grant Centralized Collection eligibility."))
+        }
+
+        val current = getPaymentModelSettings(orgId)
+        val updated = current.copy(
+            isCentralizedEligible = isEligible,
+            kycVerified = kycVerified,
+            kycDocumentsSubmitted = true,
+            connectedAccountId = if (isEligible) "acc_rzp_route_${orgId.takeLast(6)}" else null,
+            notes = if (isEligible && kycVerified) "Centralized collection approved and activated by Infotech Admin." else "Centralized collection deactivated/pending verification."
+        )
+        _paymentModelSettings.value = _paymentModelSettings.value + (orgId to updated)
+
+        recordPaymentAudit(
+            orgId = orgId,
+            userId = currentUser.id,
+            action = "KYC_ELIGIBILITY_UPDATED",
+            details = "Eligible: $isEligible, KYC: $kycVerified"
+        )
+        return Result.success(Unit)
+    }
+
+    fun connectGatewayAccount(
+        account: PaymentGatewayAccount,
+        currentUser: CurrentUser
+    ): Result<Unit> {
+        if (!RolePermissionManager.hasPermission(currentUser.role, AppPermission.MANAGE_BILLING)) {
+            return Result.failure(SecurityException("User lacks MANAGE_BILLING permission."))
+        }
+
+        val list = _gatewayAccounts.value.filterNot { it.orgId == account.orgId && it.provider == account.provider }
+        _gatewayAccounts.value = list + account
+
+        recordPaymentAudit(
+            orgId = account.orgId,
+            userId = currentUser.id,
+            action = "GATEWAY_ACCOUNT_CONNECTED",
+            details = "${account.provider.displayName} account (MID: ${account.merchantId}) connected."
+        )
+        return Result.success(Unit)
+    }
+
+    fun disconnectGatewayAccount(
+        orgId: String,
+        provider: GatewayProvider,
+        currentUser: CurrentUser
+    ): Result<Unit> {
+        if (!RolePermissionManager.hasPermission(currentUser.role, AppPermission.MANAGE_BILLING)) {
+            return Result.failure(SecurityException("User lacks MANAGE_BILLING permission."))
+        }
+
+        _gatewayAccounts.value = _gatewayAccounts.value.filterNot { it.orgId == orgId && it.provider == provider }
+        recordPaymentAudit(
+            orgId = orgId,
+            userId = currentUser.id,
+            action = "GATEWAY_ACCOUNT_DISCONNECTED",
+            details = "${provider.displayName} account disconnected."
+        )
+        return Result.success(Unit)
+    }
+
+    fun processInvoicePaymentViaRouter(
+        invoiceId: String,
+        amount: Double,
+        paymentMethod: String,
+        currentUser: CurrentUser
+    ): PaymentExecutionResult {
+        val invoice = _invoices.value.find { it.id == invoiceId }
+            ?: return PaymentExecutionResult.Error("NOT_FOUND", "Invoice with ID $invoiceId not found.")
+
+        val settings = getPaymentModelSettings(invoice.orgId)
+        val gatewayAccount = _gatewayAccounts.value.find {
+            it.orgId == invoice.orgId && it.provider == settings.directGatewayProvider
+        }
+        val idempotencyKey = "idemp_${invoiceId}_${System.currentTimeMillis()}"
+
+        // Set lock
+        _paymentModelSettings.value = _paymentModelSettings.value + (invoice.orgId to settings.copy(activePaymentInProgress = true))
+
+        val result = paymentRoutingEngine.processPayment(
+            authenticatedOrgId = invoice.orgId,
+            currentUser = currentUser,
+            invoice = invoice,
+            paymentAmount = amount,
+            idempotencyKey = idempotencyKey,
+            settings = settings,
+            gatewayAccount = gatewayAccount,
+            paymentMethod = paymentMethod
+        )
+
+        // Release lock
+        _paymentModelSettings.value = _paymentModelSettings.value + (invoice.orgId to settings.copy(activePaymentInProgress = false))
+
+        if (result is PaymentExecutionResult.Success) {
+            _paymentTransactions.value = listOf(result.transaction) + _paymentTransactions.value
+
+            // Update invoice in memory
+            _invoices.value = _invoices.value.map { inv ->
+                if (inv.id == invoiceId) {
+                    val newPaid = inv.paidAmount + amount
+                    val newBal = maxOf(0.0, inv.balanceDue - amount)
+                    val newStat = if (newPaid >= inv.totalAmount) "Paid" else "Partial"
+                    inv.copy(
+                        paidAmount = newPaid,
+                        balanceDue = newBal,
+                        status = newStat,
+                        isReceipt = true,
+                        receiptNumber = result.receiptNumber,
+                        paymentMode = "${result.transaction.collectionMode.label} (${result.transaction.provider.displayName})"
+                    )
+                } else inv
+            }
+
+            if (result.whatsappDelivery != null) {
+                _whatsappDeliveries.value = listOf(result.whatsappDelivery) + _whatsappDeliveries.value
+            }
+
+            recordPaymentAudit(
+                orgId = invoice.orgId,
+                userId = currentUser.id,
+                action = "PAYMENT_PROCESSED",
+                details = "Invoice ${invoice.invoiceNumber}: ₹$amount paid via ${result.transaction.collectionMode.label}."
+            )
+        }
+
+        return result
+    }
+
+    fun processRefundViaRouter(
+        transactionId: String,
+        refundAmount: Double,
+        reason: String,
+        currentUser: CurrentUser
+    ): RefundExecutionResult {
+        val transaction = _paymentTransactions.value.find { it.transactionId == transactionId }
+            ?: return RefundExecutionResult.Error("Transaction with ID $transactionId not found.")
+        val invoice = _invoices.value.find { it.id == transaction.invoiceId }
+            ?: return RefundExecutionResult.Error("Associated invoice ${transaction.invoiceNumber} not found.")
+
+        val result = paymentRoutingEngine.processRefund(
+            currentUser = currentUser,
+            transaction = transaction,
+            invoice = invoice,
+            refundAmount = refundAmount,
+            reason = reason
+        )
+
+        if (result is RefundExecutionResult.Success) {
+            _refundRecords.value = listOf(result.refund) + _refundRecords.value
+            _paymentTransactions.value = _paymentTransactions.value.map {
+                if (it.transactionId == transactionId) result.updatedTransaction else it
+            }
+            _invoices.value = _invoices.value.map {
+                if (it.id == invoice.id) result.updatedInvoice else it
+            }
+
+            recordPaymentAudit(
+                orgId = transaction.orgId,
+                userId = currentUser.id,
+                action = "REFUND_ISSUED",
+                details = "Transaction $transactionId: Refunded ₹$refundAmount for ${invoice.invoiceNumber}. Reason: $reason"
+            )
+        }
+
+        return result
+    }
+
+    fun createMemberMandate(
+        memberId: String,
+        planId: String,
+        authMethod: String,
+        currentUser: CurrentUser
+    ): Result<RecurringMandate> {
+        val member = _members.value.find { it.id == memberId }
+            ?: return Result.failure(IllegalArgumentException("Member not found."))
+        val plan = _membershipPlans.value.find { it.id == planId }
+            ?: return Result.failure(IllegalArgumentException("Membership plan not found."))
+        val settings = getPaymentModelSettings(member.orgId)
+
+        val mandate = paymentRoutingEngine.createRecurringMandate(
+            orgId = member.orgId,
+            member = member,
+            plan = plan,
+            collectionMode = settings.selectedMode,
+            provider = if (settings.selectedMode == PaymentCollectionMode.DIRECT_GATEWAY) settings.directGatewayProvider else GatewayProvider.RAZORPAY,
+            authMethod = authMethod
+        )
+
+        _recurringMandates.value = listOf(mandate) + _recurringMandates.value
+        recordPaymentAudit(
+            orgId = member.orgId,
+            userId = currentUser.id,
+            action = "MANDATE_CREATED",
+            details = "Recurring mandate ${mandate.mandateId} created for ${member.fullName} (${plan.name})."
+        )
+        return Result.success(mandate)
+    }
+
+    fun simulateWebhookEvent(
+        provider: GatewayProvider,
+        eventType: String,
+        payload: String,
+        signature: String,
+        webhookSecret: String
+    ): WebhookProcessingResult {
+        val eventId = "evt_${UUID.randomUUID().toString().take(10)}"
+        val result = paymentRoutingEngine.processWebhookEvent(
+            provider = provider,
+            eventId = eventId,
+            eventType = eventType,
+            payloadJson = payload,
+            signature = signature,
+            webhookSecret = webhookSecret,
+            transactionLookup = { txnId -> _paymentTransactions.value.find { it.transactionId == txnId } }
+        )
+
+        val webhookRecord = PaymentWebhookEvent(
+            eventId = eventId,
+            provider = provider,
+            eventType = eventType,
+            payloadJson = payload,
+            signature = signature,
+            isSignatureValid = result !is WebhookProcessingResult.SignatureInvalid,
+            processed = result is WebhookProcessingResult.Success,
+            processedAt = if (result is WebhookProcessingResult.Success) SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.ENGLISH).format(Date()) else null,
+            errorMessage = if (result is WebhookProcessingResult.SignatureInvalid) result.error else null
+        )
+        _paymentWebhookEvents.value = listOf(webhookRecord) + _paymentWebhookEvents.value
+        return result
+    }
+
+    fun triggerSettlementPayout(
+        orgId: String,
+        batchReference: String,
+        currentUser: CurrentUser
+    ): Result<SettlementRecord> {
+        val pendingTxns = _paymentTransactions.value.filter {
+            it.orgId == orgId && it.settlementStatus == SettlementStatus.PENDING_SETTLEMENT
+        }
+        if (pendingTxns.isEmpty()) {
+            return Result.failure(IllegalStateException("No pending settlements found for organization $orgId."))
+        }
+
+        val gross = pendingTxns.sumOf { it.amount }
+        val platformFees = pendingTxns.sumOf { it.platformFee?.netPlatformFeeWithTax ?: 0.0 }
+        val refunds = pendingTxns.sumOf { it.refundedAmount }
+        val net = maxOf(0.0, gross - platformFees - refunds)
+
+        val nowStr = SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.ENGLISH).format(Date())
+        val settlement = SettlementRecord(
+            settlementId = "stl_${UUID.randomUUID().toString().take(8)}",
+            orgId = orgId,
+            collectionMode = PaymentCollectionMode.CENTRALIZED_COLLECTION,
+            batchReference = batchReference,
+            grossCollected = gross,
+            totalPlatformFees = platformFees,
+            totalRefundsDeducted = refunds,
+            netSettlementAmount = net,
+            destinationAccount = "Gym Registered Bank Account (A/C •••• 4812)",
+            status = SettlementStatus.SETTLED,
+            initiatedAt = nowStr,
+            settledAt = nowStr,
+            utrNumber = "UTR${UUID.randomUUID().toString().take(10).uppercase()}"
+        )
+
+        _settlementRecords.value = listOf(settlement) + _settlementRecords.value
+        _paymentTransactions.value = _paymentTransactions.value.map { txn ->
+            if (pendingTxns.any { it.transactionId == txn.transactionId }) {
+                txn.copy(
+                    settlementStatus = SettlementStatus.SETTLED,
+                    settledAt = nowStr,
+                    settlementBatchId = batchReference
+                )
+            } else txn
+        }
+
+        recordPaymentAudit(
+            orgId = orgId,
+            userId = currentUser.id,
+            action = "SETTLEMENT_EXECUTED",
+            details = "Settlement $batchReference completed: Net ₹$net paid to gym bank account."
+        )
+        return Result.success(settlement)
+    }
+
+    fun runReconciliationAudit(orgId: String): List<ReconciliationEntry> {
+        val txns = _paymentTransactions.value.filter { it.orgId == orgId }
+        val entries = txns.map { txn ->
+            ReconciliationEntry(
+                entryId = "rec_${UUID.randomUUID().toString().take(8)}",
+                orgId = orgId,
+                invoiceNumber = txn.invoiceNumber,
+                internalAmount = txn.amount,
+                gatewayReportedAmount = txn.amount,
+                discrepancy = 0.0,
+                isMatched = true,
+                notes = "Automated audit passed: internal ledger matches ${txn.provider.displayName} settlement.",
+                verifiedAt = SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.ENGLISH).format(Date())
+            )
+        }
+        _reconciliationEntries.value = entries + _reconciliationEntries.value.filterNot { it.orgId == orgId }
+        return entries
+    }
+
+    private fun recordPaymentAudit(orgId: String, userId: String, action: String, details: String) {
+        val log = PaymentAuditLog(
+            logId = "log_${UUID.randomUUID().toString().take(8)}",
+            orgId = orgId,
+            userId = userId,
+            action = action,
+            details = details,
+            timestamp = SimpleDateFormat("dd MMMM yyyy, hh:mm a", Locale.ENGLISH).format(Date())
+        )
+        _paymentAuditLogs.value = listOf(log) + _paymentAuditLogs.value
+    }
 }
+

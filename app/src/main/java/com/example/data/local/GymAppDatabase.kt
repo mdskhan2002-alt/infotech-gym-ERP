@@ -9,15 +9,19 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Main Room Database for Infotech Gym ERP.
- * Supports multi-tenant isolation, automated schema migrations, and backup/restore.
+ * Supports strict multi-tenant isolation, automated schema migrations, and backup/restore.
  */
 @Database(
     entities = [
         MembershipEntity::class,
         AttendanceEntity::class,
-        BackupRecordEntity::class
+        BackupRecordEntity::class,
+        OrganizationEntity::class,
+        MemberEntity::class,
+        BranchEntity::class,
+        MembershipPlanEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class GymAppDatabase : RoomDatabase() {
@@ -25,6 +29,10 @@ abstract class GymAppDatabase : RoomDatabase() {
     abstract fun membershipDao(): MembershipDao
     abstract fun attendanceDao(): AttendanceDao
     abstract fun backupDao(): BackupDao
+    abstract fun organizationDao(): OrganizationDao
+    abstract fun memberDao(): MemberDao
+    abstract fun branchDao(): BranchDao
+    abstract fun membershipPlanDao(): MembershipPlanDao
 
     companion object {
         @Volatile
@@ -36,7 +44,6 @@ abstract class GymAppDatabase : RoomDatabase() {
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Create attendance_records table
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `attendance_records` (
@@ -56,7 +63,6 @@ abstract class GymAppDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
 
-                // Create backup_records table
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `backup_records` (
@@ -76,6 +82,121 @@ abstract class GymAppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Schema Migration from v2 to v3:
+         * Adds foundational tables for Organizations, Members, Branches, and MembershipPlans,
+         * with strict organizationId tenant isolation and performance indices.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 1. Organizations table
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `organizations` (
+                        `id` TEXT NOT NULL,
+                        `organizationId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `slug` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `address` TEXT NOT NULL,
+                        `city` TEXT NOT NULL,
+                        `state` TEXT NOT NULL,
+                        `pinCode` TEXT NOT NULL,
+                        `gstin` TEXT,
+                        `status` TEXT NOT NULL,
+                        `activeMembers` INTEGER NOT NULL,
+                        `maxMembers` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_organizations_organizationId` ON `organizations` (`organizationId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_organizations_slug` ON `organizations` (`slug`)")
+
+                // 2. Members table
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `members` (
+                        `id` TEXT NOT NULL,
+                        `organizationId` TEXT NOT NULL,
+                        `branchId` TEXT NOT NULL,
+                        `memberCode` TEXT NOT NULL,
+                        `fullName` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `joinDate` TEXT NOT NULL,
+                        `planId` TEXT NOT NULL,
+                        `planName` TEXT NOT NULL,
+                        `storedStatus` TEXT NOT NULL,
+                        `startDate` TEXT NOT NULL,
+                        `expiryDate` TEXT NOT NULL,
+                        `balanceDue` REAL NOT NULL,
+                        `assignedTrainerId` TEXT,
+                        `assignedTrainerName` TEXT,
+                        `gender` TEXT NOT NULL,
+                        `emergencyContact` TEXT NOT NULL,
+                        `qrToken` TEXT NOT NULL,
+                        `whatsappConsent` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_members_organizationId` ON `members` (`organizationId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_members_organizationId_branchId` ON `members` (`organizationId`, `branchId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_members_organizationId_memberCode` ON `members` (`organizationId`, `memberCode`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_members_organizationId_phone` ON `members` (`organizationId`, `phone`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_members_organizationId_email` ON `members` (`organizationId`, `email`)")
+
+                // 3. Branches table
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `branches` (
+                        `id` TEXT NOT NULL,
+                        `organizationId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `code` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `address` TEXT NOT NULL,
+                        `operatingHours` TEXT NOT NULL,
+                        `managerName` TEXT NOT NULL,
+                        `memberCount` INTEGER NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_branches_organizationId` ON `branches` (`organizationId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_branches_organizationId_code` ON `branches` (`organizationId`, `code`)")
+
+                // 4. Membership Plans table
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `membership_plans` (
+                        `id` TEXT NOT NULL,
+                        `organizationId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `durationDays` INTEGER NOT NULL,
+                        `price` REAL NOT NULL,
+                        `registrationFee` REAL NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `includesPersonalTraining` INTEGER NOT NULL,
+                        `includesGroupClasses` INTEGER NOT NULL,
+                        `freezeAllowedDays` INTEGER NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_membership_plans_organizationId` ON `membership_plans` (`organizationId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_membership_plans_organizationId_name` ON `membership_plans` (`organizationId`, `name`)")
+            }
+        }
+
         fun getDatabase(context: Context): GymAppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -83,7 +204,7 @@ abstract class GymAppDatabase : RoomDatabase() {
                     GymAppDatabase::class.java,
                     "infotech_gym_erp.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = false)
                     .build()
                 INSTANCE = instance

@@ -10,16 +10,18 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.local.DatabaseBackupManager
+import com.example.data.local.GymAppDatabase
+import com.example.data.local.LocalMembershipRepository
 import com.example.ui.components.GymNavigationDrawerContent
 import com.example.ui.screens.*
 import com.example.ui.theme.InfotechGymErpTheme
-import androidx.compose.ui.platform.LocalContext
-import com.example.data.local.GymAppDatabase
-import com.example.data.local.LocalMembershipRepository
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -29,16 +31,33 @@ class MainActivity : ComponentActivity() {
         setContent {
             InfotechGymErpTheme {
                 val context = LocalContext.current
-                val database = remember { GymAppDatabase.getDatabase(context) }
-                val localRepo = remember { LocalMembershipRepository(database.membershipDao()) }
-                val backupManager = remember { com.example.data.local.DatabaseBackupManager(database) }
-                val viewModel = remember {
-                    GymViewModel(
-                        localMembershipRepository = localRepo,
-                        databaseBackupManager = backupManager
+                val credentialManager = remember { CredentialManager.create(context) }
+                val authViewModel: AuthViewModel = viewModel()
+                val authUiState by authViewModel.uiState.collectAsState()
+
+                if (authUiState.currentUser == null) {
+                    AuthScreen(
+                        authViewModel = authViewModel,
+                        onAuthSuccess = { /* Signed in via Firebase Google Auth */ }
+                    )
+                } else {
+                    val database = remember { GymAppDatabase.getDatabase(context) }
+                    val localRepo = remember { LocalMembershipRepository(database.membershipDao()) }
+                    val backupManager = remember { DatabaseBackupManager(database) }
+                    val viewModel = remember {
+                        GymViewModel(
+                            localMembershipRepository = localRepo,
+                            databaseBackupManager = backupManager
+                        )
+                    }
+                    MainApp(
+                        gymViewModel = viewModel,
+                        authViewModel = authViewModel,
+                        onSignOut = {
+                            authViewModel.signOut(context, credentialManager)
+                        }
                     )
                 }
-                MainApp(gymViewModel = viewModel)
             }
         }
     }
@@ -46,7 +65,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainApp(gymViewModel: GymViewModel = viewModel()) {
+fun MainApp(
+    gymViewModel: GymViewModel = viewModel(),
+    authViewModel: AuthViewModel = viewModel(),
+    onSignOut: () -> Unit = {}
+) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -54,6 +77,7 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
     val currentNav by gymViewModel.currentNav.collectAsState()
     val currentUser by gymViewModel.currentUser.collectAsState()
     val notificationMessage by gymViewModel.userNotification.collectAsState()
+    val authUiState by authViewModel.uiState.collectAsState()
 
     // Handle toast/snackbar notifications
     LaunchedEffect(notificationMessage) {
@@ -72,7 +96,8 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                 currentNav = currentNav,
                 onSelectNav = { dest -> gymViewModel.navigateTo(dest) },
                 onSwitchUser = { user -> gymViewModel.switchRole(user) },
-                onCloseDrawer = { scope.launch { drawerState.close() } }
+                onCloseDrawer = { scope.launch { drawerState.close() } },
+                onSignOut = onSignOut
             )
         }
     ) {
@@ -87,8 +112,9 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
+                            val staffLabel = authUiState.currentUser?.email ?: currentUser.name
                             Text(
-                                text = "${currentUser.name} (${currentUser.role.label})",
+                                text = "$staffLabel (${currentUser.role.label})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -103,6 +129,12 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = { gymViewModel.navigateTo(GymNavDestination.BILLING) },
+                            modifier = Modifier.testTag("topbar_billing_btn")
+                        ) {
+                            Icon(Icons.Default.ReceiptLong, contentDescription = "Tax Invoices & WhatsApp Billing", tint = MaterialTheme.colorScheme.primary)
+                        }
                         IconButton(
                             onClick = { gymViewModel.navigateTo(GymNavDestination.QR_SCANNER) },
                             modifier = Modifier.testTag("topbar_qr_scanner_btn")
@@ -143,6 +175,12 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                         onClick = { gymViewModel.navigateTo(GymNavDestination.DASHBOARD) }
                     )
                     NavigationBarItem(
+                        icon = { Icon(Icons.Default.ReceiptLong, contentDescription = null) },
+                        label = { Text("Billing") },
+                        selected = currentNav == GymNavDestination.BILLING,
+                        onClick = { gymViewModel.navigateTo(GymNavDestination.BILLING) }
+                    )
+                    NavigationBarItem(
                         icon = { Icon(Icons.Default.People, contentDescription = null) },
                         label = { Text("Members") },
                         selected = currentNav == GymNavDestination.MEMBERS,
@@ -160,12 +198,6 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                         selected = currentNav == GymNavDestination.AI_ADVISOR,
                         onClick = { gymViewModel.navigateTo(GymNavDestination.AI_ADVISOR) }
                     )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        label = { Text("Portal") },
-                        selected = currentNav == GymNavDestination.MEMBER_PORTAL,
-                        onClick = { gymViewModel.navigateTo(GymNavDestination.MEMBER_PORTAL) }
-                    )
                 }
             }
         ) { innerPadding ->
@@ -179,6 +211,7 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                         viewModel = gymViewModel,
                         onNavigate = { dest -> gymViewModel.navigateTo(dest) }
                     )
+                    GymNavDestination.BILLING -> BillingScreen(viewModel = gymViewModel)
                     GymNavDestination.AUDIO_TRANSCRIBE -> TranscribeAudioScreen(
                         viewModel = gymViewModel,
                         onNavigateToAiAdvisor = { transcribedText ->
@@ -190,7 +223,6 @@ fun MainApp(gymViewModel: GymViewModel = viewModel()) {
                     GymNavDestination.MEMBERS -> MembersScreen(viewModel = gymViewModel)
                     GymNavDestination.ATTENDANCE -> AttendanceScreen(viewModel = gymViewModel)
                     GymNavDestination.CRM_LEADS -> CrmLeadsScreen(viewModel = gymViewModel)
-                    GymNavDestination.BILLING -> BillingScreen(viewModel = gymViewModel)
                     GymNavDestination.CLASSES -> ClassesTrainersScreen(viewModel = gymViewModel)
                     GymNavDestination.OPERATIONS -> OperationsScreen(viewModel = gymViewModel)
                     GymNavDestination.MEMBER_PORTAL -> MemberPortalScreen(viewModel = gymViewModel)

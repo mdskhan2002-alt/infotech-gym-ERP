@@ -26,6 +26,10 @@ enum class AppPermission(val code: String, val description: String) {
     // Check-in & Turnstiles
     PERFORM_CHECK_IN("perform:check_in", "Validate turnstile check-ins and grant physical entry"),
 
+    // Invoicing & WhatsApp Billing
+    MANAGE_BILLING("manage:billing", "Create invoices, record payments, and issue receipts"),
+    SEND_WHATSAPP_BILL("send:whatsapp_bill", "Dispatch invoices and receipts via WhatsApp Business API"),
+
     // AI & Advanced Tools
     ACCESS_AI_ADVISOR("access:ai_advisor", "Access generative AI business advisor and churn analysis"),
     ACCESS_VOICE_TRANSCRIBE("access:voice_transcribe", "Record and transcribe audio voice notes"),
@@ -67,6 +71,8 @@ object RolePermissionManager {
             AppPermission.MANAGE_EXPENSES,
             AppPermission.MANAGE_CLASSES,
             AppPermission.PERFORM_CHECK_IN,
+            AppPermission.MANAGE_BILLING,
+            AppPermission.SEND_WHATSAPP_BILL,
             AppPermission.ACCESS_AI_ADVISOR,
             AppPermission.ACCESS_VOICE_TRANSCRIBE,
             AppPermission.BACKUP_RESTORE_DATA
@@ -84,6 +90,8 @@ object RolePermissionManager {
             AppPermission.MANAGE_EXPENSES,
             AppPermission.MANAGE_CLASSES,
             AppPermission.PERFORM_CHECK_IN,
+            AppPermission.MANAGE_BILLING,
+            AppPermission.SEND_WHATSAPP_BILL,
             AppPermission.ACCESS_AI_ADVISOR,
             AppPermission.ACCESS_VOICE_TRANSCRIBE,
             AppPermission.BACKUP_RESTORE_DATA
@@ -95,6 +103,8 @@ object RolePermissionManager {
             AppPermission.MANAGE_MEMBERS,
             AppPermission.VIEW_ATTENDANCE,
             AppPermission.PERFORM_CHECK_IN,
+            AppPermission.MANAGE_BILLING,
+            AppPermission.SEND_WHATSAPP_BILL,
             AppPermission.VIEW_CLASSES_TRAINERS,
             AppPermission.VIEW_CRM_LEADS,
             AppPermission.ACCESS_VOICE_TRANSCRIBE
@@ -111,7 +121,9 @@ object RolePermissionManager {
             AppPermission.VIEW_FINANCES,
             AppPermission.VIEW_MEMBERS,
             AppPermission.VIEW_OPERATIONS,
-            AppPermission.MANAGE_EXPENSES
+            AppPermission.MANAGE_EXPENSES,
+            AppPermission.MANAGE_BILLING,
+            AppPermission.SEND_WHATSAPP_BILL
         ),
 
         UserRole.MEMBER to setOf(

@@ -10,12 +10,12 @@ class AuthUnitTest {
     @Test
     fun testAuthResultTypes() {
         val success = AuthResult.Success(null)
-        val error = AuthResult.Error("Invalid credentials")
+        val error = AuthResult.Error("Google Sign-In failed")
         val loading = AuthResult.Loading
         val idle = AuthResult.Idle
 
         assertNotNull(success)
-        assertEquals("Invalid credentials", error.message)
+        assertEquals("Google Sign-In failed", error.message)
         assertNotNull(loading)
         assertNotNull(idle)
     }
@@ -23,10 +23,6 @@ class AuthUnitTest {
     @Test
     fun testAuthUiStateDefaults() {
         val defaultState = AuthUiState()
-        assertEquals("", defaultState.emailInput)
-        assertEquals("", defaultState.passwordInput)
-        assertEquals("", defaultState.confirmPasswordInput)
-        assertFalse(defaultState.isRegistrationMode)
         assertFalse(defaultState.isLoading)
         assertNull(defaultState.errorMessage)
         assertNull(defaultState.successMessage)
