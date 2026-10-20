@@ -33,19 +33,19 @@ sealed class AuthResult {
 }
 
 class AuthenticationRepository(
-    private val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance()
+    private val firebaseAuth: FirebaseAuth? = try { FirebaseAuth.getInstance() } catch (e: Exception) { null }
 ) {
     private val _authState = MutableStateFlow<AuthResult>(AuthResult.Idle)
     val authState: StateFlow<AuthResult> = _authState.asStateFlow()
 
     val currentUser: FirebaseUser?
-        get() = firebaseAuth.currentUser
+        get() = firebaseAuth?.currentUser
 
     val isUserLoggedIn: Boolean
-        get() = firebaseAuth.currentUser != null
+        get() = firebaseAuth?.currentUser != null
 
     init {
-        firebaseAuth.addAuthStateListener { auth ->
+        firebaseAuth?.addAuthStateListener { auth ->
             val user = auth.currentUser
             if (user != null) {
                 _authState.value = AuthResult.Success(user)
@@ -79,10 +79,17 @@ class AuthenticationRepository(
         onAuthSuccess: (FirebaseUser) -> Unit = {},
         onUnauthenticated: () -> Unit = {}
     ) {
-        val current = firebaseAuth.currentUser
+        val current = firebaseAuth?.currentUser
         if (current != null) {
             _authState.value = AuthResult.Success(current)
             onAuthSuccess(current)
+            return
+        }
+
+        val auth = firebaseAuth
+        if (auth == null) {
+            Log.w(TAG, "Firebase Auth is null, auto sign-in skipped")
+            onUnauthenticated()
             return
         }
 
@@ -104,7 +111,7 @@ class AuthenticationRepository(
                 if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
                     val authCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
-                    val authResult = firebaseAuth.signInWithCredential(authCredential).await()
+                    val authResult = auth.signInWithCredential(authCredential).await()
                     val user = authResult.user
                     if (user != null) {
                         _authState.value = AuthResult.Success(user)
@@ -148,9 +155,16 @@ class AuthenticationRepository(
                 val result = credentialManager.getCredential(activity, request)
                 val credential = result.credential
                 if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val auth = firebaseAuth
+                    if (auth == null) {
+                        val errMsg = "Firebase Auth is not initialized"
+                        _authState.value = AuthResult.Error(errMsg)
+                        onAuthError(errMsg)
+                        return@launch
+                    }
                     val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
                     val authCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
-                    val authResult = firebaseAuth.signInWithCredential(authCredential).await()
+                    val authResult = auth.signInWithCredential(authCredential).await()
                     val user = authResult.user
                     _authState.value = AuthResult.Success(user)
                     if (user != null) {
@@ -178,9 +192,10 @@ class AuthenticationRepository(
      * Authenticate via custom or test credentials (used for emulator/unit tests).
      */
     suspend fun signInWithCredential(credential: com.google.firebase.auth.AuthCredential): AuthResult {
+        val auth = firebaseAuth ?: return AuthResult.Error("Firebase Auth is not initialized")
         return try {
             _authState.value = AuthResult.Loading
-            val result = firebaseAuth.signInWithCredential(credential).await()
+            val result = auth.signInWithCredential(credential).await()
             val state = AuthResult.Success(result.user)
             _authState.value = state
             state
@@ -200,7 +215,7 @@ class AuthenticationRepository(
         scope: CoroutineScope,
         onSignOutComplete: () -> Unit = {}
     ) {
-        firebaseAuth.signOut()
+        firebaseAuth?.signOut()
         _authState.value = AuthResult.Idle
         scope.launch {
             try {

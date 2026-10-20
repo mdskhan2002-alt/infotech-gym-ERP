@@ -46,7 +46,8 @@ enum class GymNavDestination(val route: String, val title: String) {
     SAAS_ADMIN("saas_admin", "SaaS Super Admin"),
     SAAS_BILLING("saas_billing", "SaaS Subscription"),
     ONBOARDING("onboarding", "Gym Setup & Onboarding"),
-    ORGANIZATIONS("organizations", "Multi-Tenant Gyms");
+    ORGANIZATIONS("organizations", "Multi-Tenant Gyms"),
+    REVENUE("revenue", "Revenue & MRR");
 
     companion object {
         fun fromRoute(route: String?): GymNavDestination {
@@ -100,6 +101,16 @@ class GymViewModel(
     val recurringMandates: StateFlow<List<RecurringMandate>> = repository.recurringMandates
     val paymentWebhookEvents: StateFlow<List<PaymentWebhookEvent>> = repository.paymentWebhookEvents
     val paymentAuditLogs: StateFlow<List<PaymentAuditLog>> = repository.paymentAuditLogs
+    val memberSubscriptions: StateFlow<List<MemberSubscription>> = repository.memberSubscriptions
+    val subscriptionPayments: StateFlow<List<SubscriptionPaymentRecord>> = repository.subscriptionPayments
+
+    fun getMrrExecutiveSummary(monthsCount: Int = 6): MrrExecutiveSummary {
+        return repository.getMrrExecutiveSummary(
+            orgId = _activeOrganizationId.value,
+            branchId = _selectedBranchId.value,
+            monthsCount = monthsCount
+        )
+    }
 
     private val _currentNav = MutableStateFlow(GymNavDestination.DASHBOARD)
     val currentNav: StateFlow<GymNavDestination> = _currentNav.asStateFlow()
