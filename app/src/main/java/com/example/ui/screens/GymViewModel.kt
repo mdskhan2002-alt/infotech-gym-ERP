@@ -26,21 +26,29 @@ import com.example.data.local.BackupRecordEntity
 import com.example.data.local.toDomainModel
 import com.example.data.local.toEntity
 
-enum class GymNavDestination(val title: String) {
-    DASHBOARD("Dashboard"),
-    MEMBERS("Members"),
-    ATTENDANCE("Check-In"),
-    CRM_LEADS("Sales CRM"),
-    BILLING("Billing & Dues"),
-    CLASSES("Classes & PT"),
-    OPERATIONS("Operations"),
-    AI_ADVISOR("AI Business Advisor"),
-    AUDIO_TRANSCRIBE("Transcribe Audio"),
-    MEMBER_PORTAL("My Member Portal"),
-    QR_SCANNER("QR Self Check-In"),
-    SAAS_ADMIN("SaaS Super Admin"),
-    SAAS_BILLING("SaaS Subscription"),
-    ONBOARDING("Gym Setup & Onboarding")
+enum class GymNavDestination(val route: String, val title: String) {
+    DASHBOARD("dashboard", "Dashboard"),
+    MEMBERS("members", "Members"),
+    ATTENDANCE("attendance", "Check-In"),
+    CRM_LEADS("crm_leads", "Sales CRM"),
+    BILLING("billing", "Billing & Dues"),
+    CLASSES("classes", "Classes & PT"),
+    OPERATIONS("operations", "Operations"),
+    AI_ADVISOR("ai_advisor", "AI Business Advisor"),
+    AUDIO_TRANSCRIBE("audio_transcribe", "Transcribe Audio"),
+    MEMBER_PORTAL("member_portal", "My Member Portal"),
+    QR_SCANNER("qr_scanner", "QR Self Check-In"),
+    SAAS_ADMIN("saas_admin", "SaaS Super Admin"),
+    SAAS_BILLING("saas_billing", "SaaS Subscription"),
+    ONBOARDING("onboarding", "Gym Setup & Onboarding"),
+    ORGANIZATIONS("organizations", "Multi-Tenant Gyms");
+
+    companion object {
+        fun fromRoute(route: String?): GymNavDestination {
+            val baseRoute = route?.substringBefore("?")?.substringBefore("/")
+            return entries.find { it.route.equals(baseRoute, ignoreCase = true) } ?: DASHBOARD
+        }
+    }
 }
 
 class GymViewModel(
@@ -89,6 +97,12 @@ class GymViewModel(
     private val _selectedBranchId = MutableStateFlow<String?>(null)
     val selectedBranchId: StateFlow<String?> = _selectedBranchId.asStateFlow()
 
+    private val _activeOrganizationId = MutableStateFlow("org_titan")
+    val activeOrganizationId: StateFlow<String> = _activeOrganizationId.asStateFlow()
+
+    private val _activeOrganization = MutableStateFlow<Organization?>(null)
+    val activeOrganization: StateFlow<Organization?> = _activeOrganization.asStateFlow()
+
     private val _userNotification = MutableStateFlow<String?>(null)
     val userNotification: StateFlow<String?> = _userNotification.asStateFlow()
 
@@ -103,6 +117,7 @@ class GymViewModel(
 
     init {
         loadMemberPortalData()
+        updateActiveOrganization()
     }
 
     // AI Chat Flow
@@ -193,8 +208,47 @@ class GymViewModel(
         _currentNav.value = destination
     }
 
+    fun selectOrganization(orgId: String) {
+        _activeOrganizationId.value = orgId
+        updateActiveOrganization()
+        val org = organizations.value.find { it.id == orgId }
+        val currentBranch = branches.value.find { it.id == selectedBranchId.value }
+        if (currentBranch != null && currentBranch.orgId != orgId) {
+            _selectedBranchId.value = null
+        }
+        showNotification("Active organization switched to ${org?.name ?: orgId}")
+    }
+
+    fun updateActiveOrganization() {
+        val org = organizations.value.find { it.id == _activeOrganizationId.value }
+            ?: organizations.value.firstOrNull()
+        _activeOrganization.value = org
+    }
+
+    fun getBranchesForActiveOrg(): List<Branch> {
+        val orgId = _activeOrganizationId.value
+        return if (currentUser.value.role == UserRole.SUPER_ADMIN && orgId == "org_all") {
+            branches.value
+        } else {
+            branches.value.filter { it.orgId == orgId }
+        }
+    }
+
+    fun getMembersForActiveOrg(): List<Member> {
+        val orgId = _activeOrganizationId.value
+        return if (currentUser.value.role == UserRole.SUPER_ADMIN && orgId == "org_all") {
+            members.value
+        } else {
+            members.value.filter { it.orgId == orgId }
+        }
+    }
+
     fun switchRole(user: CurrentUser) {
         repository.switchUser(user)
+        if (user.orgId != "org_all") {
+            _activeOrganizationId.value = user.orgId
+            updateActiveOrganization()
+        }
         loadMemberPortalData(user.memberId)
         val org = organizations.value.find { it.id == user.orgId }
         if (user.role == UserRole.MEMBER) {

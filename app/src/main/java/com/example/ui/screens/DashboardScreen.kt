@@ -35,11 +35,21 @@ fun DashboardScreen(
     val invoices by viewModel.invoices.collectAsState()
     val branches by viewModel.branches.collectAsState()
     val selectedBranchId by viewModel.selectedBranchId.collectAsState()
+    val activeOrgId by viewModel.activeOrganizationId.collectAsState()
+    val activeOrg by viewModel.activeOrganization.collectAsState()
+    val currentUser by viewModel.currentUser.collectAsState()
 
-    // Authoritative calculations scoped to branch
-    val filteredMembers = if (selectedBranchId == null) members else members.filter { it.branchId == selectedBranchId }
-    val filteredInvoices = if (selectedBranchId == null) invoices else invoices.filter { it.branchId == selectedBranchId }
-    val filteredAttendance = if (selectedBranchId == null) attendance else attendance.filter { it.branchId == selectedBranchId }
+    // Multi-tenant scoping: filter records by active organization first
+    val isSuperAdminGlobal = currentUser.role == UserRole.SUPER_ADMIN && activeOrgId == "org_all"
+    val orgBranches = if (isSuperAdminGlobal) branches else branches.filter { it.orgId == activeOrgId }
+    val orgMembers = if (isSuperAdminGlobal) members else members.filter { it.orgId == activeOrgId }
+    val orgInvoices = if (isSuperAdminGlobal) invoices else invoices.filter { it.orgId == activeOrgId }
+    val orgAttendance = if (isSuperAdminGlobal) attendance else attendance.filter { it.orgId == activeOrgId }
+
+    // Authoritative calculations scoped to branch within active organization
+    val filteredMembers = if (selectedBranchId == null) orgMembers else orgMembers.filter { it.branchId == selectedBranchId }
+    val filteredInvoices = if (selectedBranchId == null) orgInvoices else orgInvoices.filter { it.branchId == selectedBranchId }
+    val filteredAttendance = if (selectedBranchId == null) orgAttendance else orgAttendance.filter { it.branchId == selectedBranchId }
 
     val totalRevenue = filteredInvoices.filter { it.status == "Paid" || it.status == "Partial" }.sumOf { it.paidAmount }
     val pendingDues = filteredMembers.sumOf { it.balanceDue }
@@ -77,7 +87,7 @@ fun DashboardScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (selectedBranchId == null) "All Branches (Multi-Center)" else branches.find { it.id == selectedBranchId }?.name ?: "All Branches",
+                        text = if (selectedBranchId == null) "${activeOrg?.name ?: "All Gyms"} • All Centers" else orgBranches.find { it.id == selectedBranchId }?.name ?: "All Branches",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -98,7 +108,7 @@ fun DashboardScreen(
                             onClick = { viewModel.selectBranch(null) },
                             label = { Text("All Centers", maxLines = 1) }
                         )
-                        branches.forEach { branch ->
+                        orgBranches.forEach { branch ->
                             FilterChip(
                                 selected = selectedBranchId == branch.id,
                                 onClick = { viewModel.selectBranch(branch.id) },

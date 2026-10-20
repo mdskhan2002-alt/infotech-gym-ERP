@@ -95,3 +95,8 @@ fun MemberEntity.toDomainModel(): Member = Member(
     qrToken = this.qrToken,
     whatsappConsent = this.whatsappConsent
 )
+
+/**
+ * Type alias for Room Member entity naming convention.
+ */
+typealias MemberRoomEntity = MemberEntity

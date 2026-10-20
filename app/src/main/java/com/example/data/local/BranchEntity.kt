@@ -55,3 +55,8 @@ fun BranchEntity.toDomainModel(): Branch = Branch(
     managerName = this.managerName,
     memberCount = this.memberCount
 )
+
+/**
+ * Type alias for Room Branch entity naming convention.
+ */
+typealias BranchRoomEntity = BranchEntity

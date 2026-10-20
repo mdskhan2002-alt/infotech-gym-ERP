@@ -58,3 +58,8 @@ fun MembershipPlanEntity.toDomainModel(): MembershipPlan = MembershipPlan(
     includesGroupClasses = this.includesGroupClasses,
     freezeAllowedDays = this.freezeAllowedDays
 )
+
+/**
+ * Type alias for Room MembershipPlan entity naming convention.
+ */
+typealias MembershipPlanRoomEntity = MembershipPlanEntity

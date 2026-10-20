@@ -30,6 +30,8 @@ fun GymNavigationDrawerContent(
     onSelectNav: (GymNavDestination) -> Unit,
     onSwitchUser: (CurrentUser) -> Unit,
     onCloseDrawer: () -> Unit,
+    activeOrganizationName: String? = null,
+    onOpenOrgSwitcher: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
     Column(
@@ -77,6 +79,64 @@ fun GymNavigationDrawerContent(
         }
 
         HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
+
+        // Active Organization Card
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Apartment,
+                        contentDescription = "Active Gym Organization",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "ACTIVE TENANT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = activeOrganizationName ?: "Titan Elite Fitness",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        onCloseDrawer()
+                        onOpenOrgSwitcher()
+                    },
+                    modifier = Modifier.size(28.dp).testTag("drawer_switch_org_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SwapHoriz,
+                        contentDescription = "Switch Gym",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
 
         // Role & User Card
         Surface(
@@ -229,6 +289,14 @@ fun GymNavigationDrawerContent(
             icon = Icons.Default.AdminPanelSettings,
             selected = currentNav == GymNavDestination.SAAS_ADMIN,
             onClick = { onSelectNav(GymNavDestination.SAAS_ADMIN); onCloseDrawer() }
+        )
+
+        // Multi-Tenant Gyms link
+        GymDrawerItem(
+            label = "Multi-Tenant Gyms",
+            icon = Icons.Default.Apartment,
+            selected = currentNav == GymNavDestination.ORGANIZATIONS,
+            onClick = { onSelectNav(GymNavDestination.ORGANIZATIONS); onCloseDrawer() }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
