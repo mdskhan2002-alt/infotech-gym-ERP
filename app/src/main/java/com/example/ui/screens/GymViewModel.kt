@@ -25,6 +25,11 @@ import com.example.data.local.RestoreResult
 import com.example.data.local.BackupRecordEntity
 import com.example.data.local.toDomainModel
 import com.example.data.local.toEntity
+import com.example.data.local.FoundationalRoomRepository
+import com.example.data.local.OrganizationDao
+import com.example.data.local.MemberDao
+import com.example.data.local.BranchDao
+import com.example.data.local.MembershipPlanDao
 
 enum class GymNavDestination(val route: String, val title: String) {
     DASHBOARD("dashboard", "Dashboard"),
@@ -54,7 +59,12 @@ enum class GymNavDestination(val route: String, val title: String) {
 class GymViewModel(
     val repository: GymRepository = GymRepository(),
     val localMembershipRepository: LocalMembershipRepository? = null,
-    val databaseBackupManager: DatabaseBackupManager? = null
+    val databaseBackupManager: DatabaseBackupManager? = null,
+    val foundationalRoomRepository: FoundationalRoomRepository? = null,
+    val organizationDao: OrganizationDao? = null,
+    val memberDao: MemberDao? = null,
+    val branchDao: BranchDao? = null,
+    val membershipPlanDao: MembershipPlanDao? = null
 ) : ViewModel() {
 
     private val aiAssistant = AiGymAssistant()
@@ -118,6 +128,30 @@ class GymViewModel(
     init {
         loadMemberPortalData()
         updateActiveOrganization()
+        seedLocalDatabaseIfEmpty()
+    }
+
+    private fun seedLocalDatabaseIfEmpty() {
+        if (foundationalRoomRepository != null) {
+            viewModelScope.launch {
+                try {
+                    organizations.value.forEach { org ->
+                        foundationalRoomRepository.saveOrganization(org)
+                    }
+                    branches.value.forEach { branch ->
+                        foundationalRoomRepository.saveBranch(branch)
+                    }
+                    membershipPlans.value.forEach { plan ->
+                        foundationalRoomRepository.savePlan(plan)
+                    }
+                    members.value.forEach { member ->
+                        foundationalRoomRepository.saveMember(member)
+                    }
+                } catch (e: Exception) {
+                    // Safe fallback
+                }
+            }
+        }
     }
 
     // AI Chat Flow

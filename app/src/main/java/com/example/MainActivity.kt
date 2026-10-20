@@ -52,15 +52,8 @@ class MainActivity : ComponentActivity() {
                         onAuthSuccess = { /* Signed in via Firebase Google Auth */ }
                     )
                 } else {
-                    val database = remember { GymAppDatabase.getDatabase(context) }
-                    val localRepo = remember { LocalMembershipRepository(database.membershipDao()) }
-                    val backupManager = remember { DatabaseBackupManager(database) }
-                    val viewModel = remember {
-                        GymViewModel(
-                            localMembershipRepository = localRepo,
-                            databaseBackupManager = backupManager
-                        )
-                    }
+                    val factory = remember(context) { com.example.ui.GymViewModelFactory.provideFactory(context) }
+                    val viewModel: GymViewModel = viewModel(factory = factory)
                     MainApp(
                         gymViewModel = viewModel,
                         authViewModel = authViewModel,
