@@ -32,6 +32,7 @@ class GymNavigationTest {
         assertEquals(GymNavDestination.ATTENDANCE, GymNavDestination.fromRoute("attendance"))
         assertEquals(GymNavDestination.BILLING, GymNavDestination.fromRoute("billing"))
         assertEquals(GymNavDestination.ORGANIZATIONS, GymNavDestination.fromRoute("organizations"))
+        assertEquals(GymNavDestination.REVENUE, GymNavDestination.fromRoute("revenue"))
         assertEquals(GymNavDestination.SAAS_ADMIN, GymNavDestination.fromRoute("saas_admin"))
         assertEquals(GymNavDestination.DASHBOARD, GymNavDestination.fromRoute("unknown_route_fallback"))
     }

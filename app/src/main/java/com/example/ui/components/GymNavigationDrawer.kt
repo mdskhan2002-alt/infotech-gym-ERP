@@ -241,10 +241,22 @@ fun GymNavigationDrawerContent(
                 onClick = { onSelectNav(GymNavDestination.BILLING); onCloseDrawer() }
             )
             GymDrawerItem(
+                label = "Revenue & MRR Trends",
+                icon = Icons.Default.ShowChart,
+                selected = currentNav == GymNavDestination.REVENUE,
+                onClick = { onSelectNav(GymNavDestination.REVENUE); onCloseDrawer() }
+            )
+            GymDrawerItem(
                 label = "Classes, PT & Trainers",
                 icon = Icons.Default.SportsGymnastics,
                 selected = currentNav == GymNavDestination.CLASSES,
                 onClick = { onSelectNav(GymNavDestination.CLASSES); onCloseDrawer() }
+            )
+            GymDrawerItem(
+                label = "Trainer Assignments",
+                icon = Icons.Default.AssignmentInd,
+                selected = currentNav == GymNavDestination.TRAINER_ASSIGNMENTS,
+                onClick = { onSelectNav(GymNavDestination.TRAINER_ASSIGNMENTS); onCloseDrawer() }
             )
             GymDrawerItem(
                 label = "Inventory & Expenses",

@@ -50,4 +50,13 @@ interface MemberDao {
 
     @Query("SELECT COUNT(*) FROM members WHERE organizationId = :organizationId")
     suspend fun countMembers(organizationId: String): Int
+
+    @Query("UPDATE members SET assignedTrainerId = :trainerId, assignedTrainerName = :trainerName WHERE organizationId = :organizationId AND id = :memberId")
+    suspend fun updateTrainerAssignment(organizationId: String, memberId: String, trainerId: String?, trainerName: String?)
+
+    @Query("SELECT * FROM members WHERE organizationId = :organizationId AND assignedTrainerId IS NOT NULL AND assignedTrainerId != '' ORDER BY fullName ASC")
+    fun getMembersWithTrainer(organizationId: String): Flow<List<MemberEntity>>
+
+    @Query("SELECT * FROM members WHERE organizationId = :organizationId AND branchId = :branchId AND assignedTrainerId IS NOT NULL AND assignedTrainerId != '' ORDER BY fullName ASC")
+    fun getMembersWithTrainerByBranch(organizationId: String, branchId: String): Flow<List<MemberEntity>>
 }

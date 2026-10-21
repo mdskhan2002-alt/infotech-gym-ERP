@@ -116,6 +116,28 @@ fun GymNavGraph(
                 }
             )
         }
+
+        composable(GymNavDestination.REVENUE.route) {
+            RevenueSummaryScreen(
+                viewModel = gymViewModel,
+                onNavigateBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigateToDestination(GymNavDestination.DASHBOARD, gymViewModel)
+                    }
+                }
+            )
+        }
+
+        composable(GymNavDestination.TRAINER_ASSIGNMENTS.route) {
+            TrainerAssignmentScreen(
+                viewModel = gymViewModel,
+                onNavigateBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigateToDestination(GymNavDestination.DASHBOARD, gymViewModel)
+                    }
+                }
+            )
+        }
     }
 }
 

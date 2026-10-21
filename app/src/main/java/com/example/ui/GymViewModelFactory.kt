@@ -39,12 +39,14 @@ class GymViewModelFactory(
                 val branchDao = appDatabase.branchDao()
                 val planDao = appDatabase.membershipPlanDao()
                 val membershipDao = appDatabase.membershipDao()
+                val leadDao = appDatabase.leadDao()
 
                 val foundationalRoomRepository = FoundationalRoomRepository(
                     organizationDao = orgDao,
                     memberDao = memberDao,
                     branchDao = branchDao,
-                    membershipPlanDao = planDao
+                    membershipPlanDao = planDao,
+                    leadDao = leadDao
                 )
                 val localMembershipRepository = LocalMembershipRepository(
                     membershipDao = membershipDao
@@ -59,7 +61,8 @@ class GymViewModelFactory(
                     organizationDao = orgDao,
                     memberDao = memberDao,
                     branchDao = branchDao,
-                    membershipPlanDao = planDao
+                    membershipPlanDao = planDao,
+                    leadDao = leadDao
                 ) as T
             }
             AuthViewModel::class.java.isAssignableFrom(modelClass) -> {

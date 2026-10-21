@@ -198,11 +198,11 @@ fun DashboardScreen(
                 MetricStatCard(
                     title = "Collected Revenue",
                     value = "₹" + String.format("%.0f", totalRevenue),
-                    subtitle = "Verified Invoices (${filteredInvoices.size})",
+                    subtitle = "MRR & Trends →",
                     icon = Icons.Default.CurrencyRupee,
                     color = Teal600,
                     modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(GymNavDestination.BILLING) }
+                    onClick = { onNavigate(GymNavDestination.REVENUE) }
                 )
                 MetricStatCard(
                     title = "Pending Dues",

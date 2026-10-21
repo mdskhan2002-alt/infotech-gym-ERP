@@ -1,22 +1,25 @@
 package com.example.data.local
 
 import com.example.data.Branch
+import com.example.data.Lead
 import com.example.data.Member
 import com.example.data.MembershipPlan
 import com.example.data.Organization
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
  * Clean Architecture Repository providing multi-tenant local data persistence
- * for foundational entities (Organizations, Members, Branches, and MembershipPlans).
+ * for foundational entities (Organizations, Members, Branches, MembershipPlans, and Leads).
  * Guarantees strict organizationId isolation across all operations.
  */
 class FoundationalRoomRepository(
     private val organizationDao: OrganizationDao,
     private val memberDao: MemberDao,
     private val branchDao: BranchDao,
-    private val membershipPlanDao: MembershipPlanDao
+    private val membershipPlanDao: MembershipPlanDao,
+    private val leadDao: LeadDao? = null
 ) {
     // ==========================================
     // ORGANIZATIONS
@@ -64,6 +67,16 @@ class FoundationalRoomRepository(
         memberDao.deleteById(organizationId, memberId)
     }
 
+    suspend fun updateMemberTrainer(organizationId: String, memberId: String, trainerId: String?, trainerName: String?) {
+        memberDao.updateTrainerAssignment(organizationId, memberId, trainerId, trainerName)
+    }
+
+    fun getMembersWithTrainer(organizationId: String): Flow<List<Member>> =
+        memberDao.getMembersWithTrainer(organizationId).map { list -> list.map { it.toDomainModel() } }
+
+    fun getMembersWithTrainerByBranch(organizationId: String, branchId: String): Flow<List<Member>> =
+        memberDao.getMembersWithTrainerByBranch(organizationId, branchId).map { list -> list.map { it.toDomainModel() } }
+
     // ==========================================
     // BRANCHES (Tenant-isolated)
     // ==========================================
@@ -108,6 +121,46 @@ class FoundationalRoomRepository(
         membershipPlanDao.deleteById(organizationId, planId)
     }
 
+    // ==========================================
+    // LEADS & PROSPECTS (Tenant-isolated)
+    // ==========================================
+
+    fun getLeadsByOrganization(organizationId: String): Flow<List<Lead>> =
+        leadDao?.getLeadsByOrganization(organizationId)?.map { list -> list.map { it.toDomainModel() } }
+            ?: flowOf(emptyList())
+
+    fun getFollowUpLeads(organizationId: String): Flow<List<Lead>> =
+        leadDao?.getFollowUpLeads(organizationId)?.map { list -> list.map { it.toDomainModel() } }
+            ?: flowOf(emptyList())
+
+    fun getConvertedLeads(organizationId: String): Flow<List<Lead>> =
+        leadDao?.getConvertedLeads(organizationId)?.map { list -> list.map { it.toDomainModel() } }
+            ?: flowOf(emptyList())
+
+    fun searchLeads(organizationId: String, query: String): Flow<List<Lead>> =
+        leadDao?.searchLeads(organizationId, query)?.map { list -> list.map { it.toDomainModel() } }
+            ?: flowOf(emptyList())
+
+    suspend fun saveLead(lead: Lead) {
+        leadDao?.insert(lead.toEntity())
+    }
+
+    suspend fun saveLeads(leads: List<Lead>) {
+        leadDao?.insertAll(leads.map { it.toEntity() })
+    }
+
+    suspend fun updateLeadFollowUp(organizationId: String, leadId: String, nextFollowUp: String, notes: String) {
+        leadDao?.updateFollowUp(organizationId, leadId, "Follow-up", nextFollowUp, notes)
+    }
+
+    suspend fun convertLeadToMember(organizationId: String, leadId: String, memberId: String) {
+        leadDao?.markConverted(organizationId, leadId, memberId)
+    }
+
+    suspend fun deleteLead(organizationId: String, leadId: String) {
+        leadDao?.deleteById(organizationId, leadId)
+    }
+
     /**
      * Seeds initial foundational entities into the local database if unpopulated.
      */
@@ -115,7 +168,8 @@ class FoundationalRoomRepository(
         organization: Organization,
         branches: List<Branch>,
         plans: List<MembershipPlan>,
-        members: List<Member>
+        members: List<Member>,
+        leads: List<Lead> = emptyList()
     ) {
         val existingOrg = organizationDao.getOrganizationDirect(organization.id)
         if (existingOrg == null) {
@@ -123,6 +177,9 @@ class FoundationalRoomRepository(
             branchDao.insertAll(branches.map { it.toEntity() })
             membershipPlanDao.insertAll(plans.map { it.toEntity() })
             memberDao.insertAll(members.map { it.toMemberEntity() })
+            if (leads.isNotEmpty()) {
+                leadDao?.insertAll(leads.map { it.toEntity() })
+            }
         }
     }
 }

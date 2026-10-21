@@ -185,6 +185,12 @@ fun MainApp(
                         )
 
                         IconButton(
+                            onClick = { navController.navigateToDestination(GymNavDestination.REVENUE, gymViewModel) },
+                            modifier = Modifier.testTag("topbar_revenue_btn")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = "Revenue & MRR Trends", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        IconButton(
                             onClick = { navController.navigateToDestination(GymNavDestination.BILLING, gymViewModel) },
                             modifier = Modifier.testTag("topbar_billing_btn")
                         ) {

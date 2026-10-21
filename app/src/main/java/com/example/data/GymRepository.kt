@@ -2228,6 +2228,38 @@ class GymRepository {
         }
     }
 
+    fun updateLeadDetails(updatedLead: Lead) {
+        _leads.value = _leads.value.map {
+            if (it.id == updatedLead.id) updatedLead else it
+        }
+    }
+
+    fun deleteLead(leadId: String) {
+        _leads.value = _leads.value.filter { it.id != leadId }
+    }
+
+    fun convertLeadToMember(leadId: String, plan: MembershipPlan, branchId: String): Pair<Boolean, String> {
+        val lead = _leads.value.find { it.id == leadId } ?: return Pair(false, "Lead not found")
+        val result = addMember(
+            fullName = lead.fullName,
+            phone = lead.phone,
+            email = if (lead.email.isNotBlank()) lead.email else "prospect_${lead.id.takeLast(4)}@gym.local",
+            plan = plan,
+            branchId = branchId
+        )
+        if (result.first) {
+            _leads.value = _leads.value.map {
+                if (it.id == leadId) {
+                    it.copy(
+                        stage = LeadStage.CONVERTED,
+                        notes = if (it.notes.isBlank()) "Converted to member: ${plan.name}" else "${it.notes} • Converted to member: ${plan.name}"
+                    )
+                } else it
+            }
+        }
+        return result
+    }
+
     fun bookClass(classId: String, memberName: String): Pair<Boolean, String> {
         val targetClass = _classes.value.find { it.id == classId } ?: return Pair(false, "Class not found")
         if (targetClass.bookedCount >= targetClass.capacity) {
@@ -2299,6 +2331,43 @@ class GymRepository {
             ensurePdfGenerated(inv)
             _invoices.value = listOf(inv) + _invoices.value
         }
+    }
+
+    /**
+     * Assigns or unassigns a trainer to a specific member.
+     * Updates member record and synchronizes trainer active client counts.
+     */
+    fun assignTrainerToMember(
+        memberId: String,
+        trainerId: String?,
+        trainerName: String?
+    ): Pair<Boolean, String> {
+        val member = _members.value.find { it.id == memberId }
+            ?: return Pair(false, "Member not found")
+
+        val updatedMembers = _members.value.map {
+            if (it.id == memberId) {
+                it.copy(
+                    assignedTrainerId = trainerId,
+                    assignedTrainerName = trainerName
+                )
+            } else it
+        }
+        _members.value = updatedMembers
+
+        // Recalculate trainers' assignedMembersCount based on active assignments
+        val updatedTrainers = _trainers.value.map { trainer ->
+            val count = updatedMembers.count { it.assignedTrainerId == trainer.id }
+            trainer.copy(assignedMembersCount = count)
+        }
+        _trainers.value = updatedTrainers
+
+        val message = if (trainerName != null) {
+            "Assigned coach $trainerName to ${member.fullName}"
+        } else {
+            "Unassigned coach from ${member.fullName}"
+        }
+        return Pair(true, message)
     }
 
     /**

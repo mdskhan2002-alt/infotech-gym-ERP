@@ -352,6 +352,27 @@ data class Trainer(
     val commissionPercent: Double
 )
 
+/**
+ * Domain relationship model representing an active pairing between a Trainer and a Gym Member.
+ * Enforces branch and organization isolation.
+ */
+data class TrainerMemberRelationship(
+    val memberId: String,
+    val memberName: String,
+    val memberCode: String,
+    val memberPhone: String,
+    val memberPlanName: String,
+    val memberStatus: MembershipStatus,
+    val branchId: String,
+    val branchName: String,
+    val trainerId: String,
+    val trainerName: String,
+    val trainerSpecialization: String,
+    val trainerPhone: String,
+    val assignedDate: String = "Active",
+    val ptFocusGoal: String = "Strength & Conditioning"
+)
+
 data class GroupClass(
     val id: String,
     val orgId: String,

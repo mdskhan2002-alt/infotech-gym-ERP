@@ -46,6 +46,7 @@ class AppDatabaseTest {
         assertNotNull("MembershipDao should not be null", database.membershipDao())
         assertNotNull("AttendanceDao should not be null", database.attendanceDao())
         assertNotNull("BackupDao should not be null", database.backupDao())
+        assertNotNull("LeadDao should not be null", database.leadDao())
     }
 
     @Test

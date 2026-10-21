@@ -73,6 +73,34 @@ fun BillingScreen(viewModel: GymViewModel) {
             .padding(16.dp)
             .testTag("billing_screen")
     ) {
+        // Quick Access Header to Revenue & MRR Trends
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "BILLING & INVOICING",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = 0.5.sp
+            )
+            FilledTonalButton(
+                onClick = { viewModel.navigateTo(GymNavDestination.REVENUE) },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .height(34.dp)
+                    .testTag("open_mrr_trends_button")
+            ) {
+                Icon(Icons.Default.ShowChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("MRR Trends & Subscriptions", fontSize = 12.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         // Summary Metrics Cards
         Row(
             modifier = Modifier.fillMaxWidth(),

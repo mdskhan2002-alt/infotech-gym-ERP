@@ -21,9 +21,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MembershipPlanEntity::class,
         MembershipEntity::class,
         AttendanceEntity::class,
-        BackupRecordEntity::class
+        BackupRecordEntity::class,
+        LeadEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(AppTypeConverters::class)
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun membershipDao(): MembershipDao
     abstract fun attendanceDao(): AttendanceDao
     abstract fun backupDao(): BackupDao
+    abstract fun leadDao(): LeadDao
 
     companion object {
         const val DATABASE_NAME = "infotech_gym_erp.db"
@@ -203,6 +205,45 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
+         * Schema Migration from v3 to v4:
+         * Adds multi-tenant leads table for prospective member tracking,
+         * follow-up scheduling, and conversion tracking.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `leads` (
+                        `id` TEXT NOT NULL,
+                        `organizationId` TEXT NOT NULL,
+                        `branchId` TEXT NOT NULL,
+                        `fullName` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `interestedPlan` TEXT NOT NULL,
+                        `nextFollowUp` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `trialDate` TEXT,
+                        `estimatedBudget` REAL NOT NULL,
+                        `convertedMemberId` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leads_organizationId` ON `leads` (`organizationId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leads_organizationId_branchId` ON `leads` (`organizationId`, `branchId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leads_organizationId_status` ON `leads` (`organizationId`, `status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leads_organizationId_phone` ON `leads` (`organizationId`, `phone`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leads_organizationId_fullName` ON `leads` (`organizationId`, `fullName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_leads_organizationId_nextFollowUp` ON `leads` (`organizationId`, `nextFollowUp`)")
+            }
+        }
+
+        /**
          * Singleton initialization for [AppDatabase].
          */
         fun getDatabase(context: Context): AppDatabase {
@@ -212,7 +253,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = false)
                     .build()
                 INSTANCE = instance

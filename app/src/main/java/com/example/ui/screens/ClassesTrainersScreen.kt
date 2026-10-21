@@ -62,6 +62,20 @@ fun ClassesTrainersScreen(viewModel: GymViewModel) {
             }
         } else {
             // Trainers
+            Button(
+                onClick = { viewModel.navigateTo(GymNavDestination.TRAINER_ASSIGNMENTS) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("manage_trainer_assignments_btn"),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.AssignmentInd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Manage Member-Trainer Assignments")
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()

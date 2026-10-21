@@ -30,6 +30,7 @@ import com.example.data.local.OrganizationDao
 import com.example.data.local.MemberDao
 import com.example.data.local.BranchDao
 import com.example.data.local.MembershipPlanDao
+import com.example.data.local.LeadDao
 
 enum class GymNavDestination(val route: String, val title: String) {
     DASHBOARD("dashboard", "Dashboard"),
@@ -47,7 +48,8 @@ enum class GymNavDestination(val route: String, val title: String) {
     SAAS_BILLING("saas_billing", "SaaS Subscription"),
     ONBOARDING("onboarding", "Gym Setup & Onboarding"),
     ORGANIZATIONS("organizations", "Multi-Tenant Gyms"),
-    REVENUE("revenue", "Revenue & MRR");
+    REVENUE("revenue", "Revenue & MRR"),
+    TRAINER_ASSIGNMENTS("trainer_assignments", "Trainer Assignments");
 
     companion object {
         fun fromRoute(route: String?): GymNavDestination {
@@ -65,7 +67,8 @@ class GymViewModel(
     val organizationDao: OrganizationDao? = null,
     val memberDao: MemberDao? = null,
     val branchDao: BranchDao? = null,
-    val membershipPlanDao: MembershipPlanDao? = null
+    val membershipPlanDao: MembershipPlanDao? = null,
+    val leadDao: LeadDao? = null
 ) : ViewModel() {
 
     private val aiAssistant = AiGymAssistant()
@@ -157,6 +160,9 @@ class GymViewModel(
                     }
                     members.value.forEach { member ->
                         foundationalRoomRepository.saveMember(member)
+                    }
+                    leads.value.forEach { lead ->
+                        foundationalRoomRepository.saveLead(lead)
                     }
                 } catch (e: Exception) {
                     // Safe fallback
@@ -437,19 +443,217 @@ class GymViewModel(
         showNotification(res.second)
     }
 
-    fun addNewLead(name: String, phone: String, email: String, source: String, plan: String, notes: String) {
-        repository.addLead(name, phone, email, source, plan, notes)
+    fun addNewLead(
+        name: String,
+        phone: String,
+        email: String,
+        source: String,
+        plan: String,
+        notes: String,
+        branchId: String? = null,
+        initialStatus: String = "New"
+    ) {
+        val lead = repository.addLead(name, phone, email, source, plan, notes)
+        val activeOrg = activeOrganizationId.value.let { if (it == "org_all") "org_titan" else it }
+        val branch = branchId ?: selectedBranchId.value ?: branches.value.firstOrNull { it.orgId == activeOrg }?.id ?: "br_titan_downtown"
+        val targetStage = when (initialStatus.lowercase()) {
+            "follow-up", "follow up" -> LeadStage.FOLLOW_UP
+            "converted" -> LeadStage.CONVERTED
+            "trial booked" -> LeadStage.TRIAL_BOOKED
+            "contacted" -> LeadStage.CONTACTED
+            else -> LeadStage.NEW
+        }
+        val fullLead = lead.copy(orgId = activeOrg, branchId = branch, stage = targetStage)
+        repository.updateLeadDetails(fullLead)
+
+        if (foundationalRoomRepository != null || leadDao != null) {
+            viewModelScope.launch {
+                try {
+                    foundationalRoomRepository?.saveLead(fullLead) ?: leadDao?.insert(fullLead.toEntity())
+                } catch (e: Exception) {
+                    // Safe fallback
+                }
+            }
+        }
         showNotification("New sales lead recorded for $name!")
     }
 
     fun updateLead(leadId: String, stage: LeadStage) {
         repository.updateLeadStage(leadId, stage)
-        showNotification("Lead stage moved to ${stage.label}")
+        val activeOrg = activeOrganizationId.value.let { if (it == "org_all") "org_titan" else it }
+        if (foundationalRoomRepository != null || leadDao != null) {
+            viewModelScope.launch {
+                try {
+                    val statusStr = when (stage) {
+                        LeadStage.FOLLOW_UP -> "Follow-up"
+                        LeadStage.CONVERTED -> "Converted"
+                        else -> stage.label
+                    }
+                    leadDao?.updateStatus(activeOrg, leadId, statusStr, System.currentTimeMillis())
+                } catch (e: Exception) {
+                    // Safe fallback
+                }
+            }
+        }
+        showNotification("Lead status moved to ${stage.label}")
+    }
+
+    fun scheduleLeadFollowUp(leadId: String, nextFollowUp: String, notes: String) {
+        val lead = leads.value.find { it.id == leadId }
+        if (lead != null) {
+            val updated = lead.copy(
+                stage = LeadStage.FOLLOW_UP,
+                nextFollowUp = nextFollowUp,
+                notes = if (notes.isNotBlank()) notes else lead.notes
+            )
+            repository.updateLeadDetails(updated)
+            val activeOrg = activeOrganizationId.value.let { if (it == "org_all") "org_titan" else it }
+            if (foundationalRoomRepository != null || leadDao != null) {
+                viewModelScope.launch {
+                    try {
+                        foundationalRoomRepository?.updateLeadFollowUp(activeOrg, leadId, nextFollowUp, notes)
+                            ?: leadDao?.updateFollowUp(activeOrg, leadId, "Follow-up", nextFollowUp, notes)
+                    } catch (e: Exception) {
+                        // Safe fallback
+                    }
+                }
+            }
+            showNotification("Follow-up scheduled for ${lead.fullName} on $nextFollowUp")
+        }
+    }
+
+    fun convertLeadToMember(leadId: String, plan: MembershipPlan, branchId: String) {
+        val activeOrg = activeOrganizationId.value.let { if (it == "org_all") "org_titan" else it }
+        val result = repository.convertLeadToMember(leadId, plan, branchId)
+        if (result.first) {
+            if (foundationalRoomRepository != null || leadDao != null) {
+                viewModelScope.launch {
+                    try {
+                        val member = members.value.lastOrNull()
+                        val memberId = member?.id ?: "mem_${System.currentTimeMillis()}"
+                        foundationalRoomRepository?.convertLeadToMember(activeOrg, leadId, memberId)
+                            ?: leadDao?.markConverted(activeOrg, leadId, memberId)
+                    } catch (e: Exception) {
+                        // Safe fallback
+                    }
+                }
+            }
+            showNotification(result.second)
+        } else {
+            showNotification(result.second)
+        }
+    }
+
+    fun deleteLead(leadId: String) {
+        val activeOrg = activeOrganizationId.value.let { if (it == "org_all") "org_titan" else it }
+        repository.deleteLead(leadId)
+        if (foundationalRoomRepository != null || leadDao != null) {
+            viewModelScope.launch {
+                try {
+                    foundationalRoomRepository?.deleteLead(activeOrg, leadId) ?: leadDao?.deleteById(activeOrg, leadId)
+                } catch (e: Exception) {
+                    // Safe fallback
+                }
+            }
+        }
+        showNotification("Lead removed")
     }
 
     fun bookClass(classId: String, memberName: String) {
         val res = repository.bookClass(classId, memberName)
         showNotification(res.second)
+    }
+
+    /**
+     * Assigns or unassigns a trainer to a member, updating both in-memory state and Room DB.
+     */
+    fun assignTrainerToMember(
+        memberId: String,
+        trainerId: String?,
+        trainerName: String?,
+        ptFocusGoal: String = "Strength & Conditioning"
+    ): Pair<Boolean, String> {
+        val activeOrg = _activeOrganizationId.value
+        val result = repository.assignTrainerToMember(memberId, trainerId, trainerName)
+        if (result.first) {
+            viewModelScope.launch {
+                foundationalRoomRepository?.updateMemberTrainer(activeOrg, memberId, trainerId, trainerName)
+            }
+            showNotification(result.second)
+        }
+        return result
+    }
+
+    /**
+     * Retrieves active trainer-member relationships filtered optionally by branch.
+     * Enforces organization scoping.
+     */
+    fun getTrainerMemberRelationships(branchId: String? = null): List<TrainerMemberRelationship> {
+        val activeOrg = _activeOrganizationId.value
+        val orgMembers = members.value.filter { it.orgId == activeOrg }
+        val branchMembers = if (!branchId.isNullOrBlank()) {
+            orgMembers.filter { it.branchId == branchId }
+        } else {
+            orgMembers
+        }
+        val orgTrainers = trainers.value.filter { it.orgId == activeOrg }
+        val orgBranches = branches.value.filter { it.orgId == activeOrg }
+
+        return branchMembers
+            .filter { !it.assignedTrainerId.isNullOrBlank() }
+            .map { member ->
+                val trainer = orgTrainers.find { it.id == member.assignedTrainerId }
+                val branch = orgBranches.find { it.id == member.branchId }
+                TrainerMemberRelationship(
+                    memberId = member.id,
+                    memberName = member.fullName,
+                    memberCode = member.memberCode,
+                    memberPhone = member.phone,
+                    memberPlanName = member.planName,
+                    memberStatus = member.effectiveStatus,
+                    branchId = member.branchId,
+                    branchName = branch?.name ?: "Main Branch",
+                    trainerId = member.assignedTrainerId ?: "",
+                    trainerName = trainer?.name ?: member.assignedTrainerName ?: "Assigned Coach",
+                    trainerSpecialization = trainer?.specialization ?: "Personal Training & Conditioning",
+                    trainerPhone = trainer?.phone ?: "+91 98000 00000",
+                    assignedDate = member.startDate,
+                    ptFocusGoal = when {
+                        member.planName.contains("Strength", ignoreCase = true) -> "Hypertrophy & Strength"
+                        member.planName.contains("Transformation", ignoreCase = true) -> "Fat Loss & Conditioning"
+                        member.planName.contains("Yoga", ignoreCase = true) -> "Mobility & Posture Rehab"
+                        member.planName.contains("Elite", ignoreCase = true) -> "Olympic Lifting & Power"
+                        else -> "General Fitness & PT"
+                    }
+                )
+            }
+    }
+
+    /**
+     * Returns members within the active org/branch who do not yet have an assigned personal trainer.
+     */
+    fun getUnassignedMembers(branchId: String? = null): List<Member> {
+        val activeOrg = _activeOrganizationId.value
+        val orgMembers = members.value.filter { it.orgId == activeOrg }
+        val branchMembers = if (!branchId.isNullOrBlank()) {
+            orgMembers.filter { it.branchId == branchId }
+        } else {
+            orgMembers
+        }
+        return branchMembers.filter { it.assignedTrainerId.isNullOrBlank() }
+    }
+
+    /**
+     * Returns all trainers available in the given branch (or entire active organization).
+     */
+    fun getTrainersForBranch(branchId: String? = null): List<Trainer> {
+        val activeOrg = _activeOrganizationId.value
+        val orgTrainers = trainers.value.filter { it.orgId == activeOrg }
+        return if (!branchId.isNullOrBlank()) {
+            orgTrainers.filter { it.branchId == branchId }
+        } else {
+            orgTrainers
+        }
     }
 
     fun addExpense(category: String, desc: String, amt: Double, paidTo: String) {
