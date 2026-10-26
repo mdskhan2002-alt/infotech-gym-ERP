@@ -22,7 +22,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.*
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import com.example.ui.components.RechartsMembershipTrendsCard
+import com.example.ui.components.RechartsMrrTrendsDashboardCard
 import com.example.ui.theme.*
 
 @Composable
@@ -57,10 +59,19 @@ fun DashboardScreen(
     val expiredMembers = filteredMembers.count { it.effectiveStatus == MembershipStatus.EXPIRED }
     val frozenMembers = filteredMembers.count { it.effectiveStatus == MembershipStatus.FROZEN }
 
+    val memberSubscriptions by viewModel.memberSubscriptions.collectAsState()
+    val subscriptionPayments by viewModel.subscriptionPayments.collectAsState()
+
     var quickCheckInQuery by remember { mutableStateOf("") }
     var trendRangeMonths by remember { mutableStateOf(6) }
+    var activeChartTab by remember { mutableStateOf(0) } // 0: Financial MRR Trends, 1: Membership & Churn Trends
+
     val membershipTrends = remember(selectedBranchId, members, trendRangeMonths) {
         viewModel.getMonthlyMembershipTrends(selectedBranchId, trendRangeMonths)
+    }
+
+    val mrrSummary = remember(selectedBranchId, activeOrgId, trendRangeMonths, memberSubscriptions, subscriptionPayments, members) {
+        viewModel.getMrrExecutiveSummary(trendRangeMonths)
     }
 
     LazyColumn(
@@ -216,14 +227,63 @@ fun DashboardScreen(
             }
         }
 
-        // Data Visualization: Monthly Membership Trends and Churn Rate (Recharts Component)
+        // Data Visualization: Recharts MRR & Membership Trends
         item {
-            RechartsMembershipTrendsCard(
-                trends = membershipTrends,
-                selectedRangeMonths = trendRangeMonths,
-                onRangeSelected = { trendRangeMonths = it },
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TabRow(
+                    selectedTabIndex = activeChartTab,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                ) {
+                    Tab(
+                        selected = activeChartTab == 0,
+                        onClick = { activeChartTab = 0 },
+                        text = { Text("MRR Revenue Trends (Recharts)", maxLines = 1) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("tab_dashboard_mrr_trends")
+                    )
+                    Tab(
+                        selected = activeChartTab == 1,
+                        onClick = { activeChartTab = 1 },
+                        text = { Text("Member Flow & Churn", maxLines = 1) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.People,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("tab_dashboard_member_trends")
+                    )
+                }
+
+                if (activeChartTab == 0) {
+                    RechartsMrrTrendsDashboardCard(
+                        summary = mrrSummary,
+                        selectedRangeMonths = trendRangeMonths,
+                        onRangeSelected = { trendRangeMonths = it },
+                        onNavigateToRevenue = { onNavigate(GymNavDestination.REVENUE) }
+                    )
+                } else {
+                    RechartsMembershipTrendsCard(
+                        trends = membershipTrends,
+                        selectedRangeMonths = trendRangeMonths,
+                        onRangeSelected = { trendRangeMonths = it }
+                    )
+                }
+            }
         }
 
         // Quick Navigation Launchpad
@@ -244,7 +304,7 @@ fun DashboardScreen(
                     label = "New Member",
                     icon = Icons.Default.PersonAdd,
                     modifier = Modifier.weight(1f),
-                    onClick = { onNavigate(GymNavDestination.MEMBERS) }
+                    onClick = { onNavigate(GymNavDestination.MEMBER_ONBOARDING) }
                 )
                 ModuleQuickButton(
                     label = "Sales Pipeline",

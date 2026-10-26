@@ -138,6 +138,20 @@ fun GymNavGraph(
                 }
             )
         }
+
+        composable(GymNavDestination.MEMBER_ONBOARDING.route) {
+            MemberOnboardingFormScreen(
+                viewModel = gymViewModel,
+                onNavigateBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigateToDestination(GymNavDestination.MEMBERS, gymViewModel)
+                    }
+                },
+                onOnboardingComplete = {
+                    navController.navigateToDestination(GymNavDestination.MEMBERS, gymViewModel)
+                }
+            )
+        }
     }
 }
 

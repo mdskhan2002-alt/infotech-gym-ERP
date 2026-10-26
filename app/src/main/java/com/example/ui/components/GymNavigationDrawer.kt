@@ -217,6 +217,12 @@ fun GymNavigationDrawerContent(
                 onClick = { onSelectNav(GymNavDestination.MEMBERS); onCloseDrawer() }
             )
             GymDrawerItem(
+                label = "New Member Onboarding",
+                icon = Icons.Default.PersonAdd,
+                selected = currentNav == GymNavDestination.MEMBER_ONBOARDING,
+                onClick = { onSelectNav(GymNavDestination.MEMBER_ONBOARDING); onCloseDrawer() }
+            )
+            GymDrawerItem(
                 label = "Reception Check-In",
                 icon = Icons.Default.QrCodeScanner,
                 selected = currentNav == GymNavDestination.ATTENDANCE,

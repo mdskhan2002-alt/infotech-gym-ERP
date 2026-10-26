@@ -122,4 +122,35 @@ class RevenueSubscriptionTest {
         assertEquals(GymNavDestination.REVENUE, GymNavDestination.fromRoute("revenue"))
         assertEquals("Revenue & MRR", GymNavDestination.REVENUE.title)
     }
+
+    @Test
+    fun testMrrExecutiveSummary_RangeMonthsFiltering() {
+        viewModel.selectOrganization("org_titan")
+
+        val summary3M = viewModel.getMrrExecutiveSummary(monthsCount = 3)
+        val summary6M = viewModel.getMrrExecutiveSummary(monthsCount = 6)
+        val summary12M = viewModel.getMrrExecutiveSummary(monthsCount = 12)
+
+        assertEquals(3, summary3M.trends.size)
+        assertEquals(6, summary6M.trends.size)
+        assertEquals(12, summary12M.trends.size)
+
+        // Verify total revenue equals MRR + OneTime
+        summary6M.trends.forEach { trend ->
+            assertEquals(
+                "Total revenue must equal MRR + One-time revenue",
+                trend.mrr + trend.oneTimeRevenue,
+                trend.totalRevenue,
+                0.01
+            )
+            assertTrue("MRR should be >= 0", trend.mrr >= 0.0)
+            assertTrue("One-time revenue should be >= 0", trend.oneTimeRevenue >= 0.0)
+            assertTrue("Month label should not be blank", trend.monthLabel.isNotBlank())
+        }
+
+        // Verify ARPU calculation
+        if (summary6M.activeSubscribers > 0) {
+            assertTrue("ARPU should be positive", summary6M.arpu > 0)
+        }
+    }
 }

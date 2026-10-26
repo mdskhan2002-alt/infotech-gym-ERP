@@ -49,7 +49,8 @@ enum class GymNavDestination(val route: String, val title: String) {
     ONBOARDING("onboarding", "Gym Setup & Onboarding"),
     ORGANIZATIONS("organizations", "Multi-Tenant Gyms"),
     REVENUE("revenue", "Revenue & MRR"),
-    TRAINER_ASSIGNMENTS("trainer_assignments", "Trainer Assignments");
+    TRAINER_ASSIGNMENTS("trainer_assignments", "Trainer Assignments"),
+    MEMBER_ONBOARDING("member_onboarding", "Member Onboarding");
 
     companion object {
         fun fromRoute(route: String?): GymNavDestination {
@@ -422,6 +423,63 @@ class GymViewModel(
         )
     }
 
+    /**
+     * Comprehensive onboarding workflow for new gym members.
+     * Enforces contact info, emergency contacts, plan selection, and Room persistence.
+     */
+    fun onboardNewMember(
+        fullName: String,
+        phone: String,
+        email: String,
+        plan: MembershipPlan,
+        branchId: String,
+        gender: String = "Male",
+        emergencyContactName: String = "",
+        emergencyContactPhone: String = "",
+        emergencyRelationship: String = "",
+        whatsappConsent: Boolean = true,
+        assignedTrainerId: String? = null,
+        assignedTrainerName: String? = null,
+        startDate: String? = null
+    ): Pair<Boolean, Member?> {
+        val fullEmergency = if (emergencyContactName.isNotBlank() || emergencyContactPhone.isNotBlank()) {
+            buildString {
+                append(emergencyContactName.trim())
+                if (emergencyRelationship.isNotBlank()) append(" (${emergencyRelationship.trim()})")
+                if (emergencyContactPhone.isNotBlank()) append(" - ${emergencyContactPhone.trim()}")
+            }
+        } else ""
+
+        val res = repository.addMember(
+            fullName = fullName,
+            phone = phone,
+            email = email,
+            plan = plan,
+            branchId = branchId,
+            gender = gender,
+            emergencyContact = fullEmergency,
+            whatsappConsent = whatsappConsent,
+            assignedTrainerId = assignedTrainerId,
+            assignedTrainerName = assignedTrainerName,
+            startDate = startDate
+        )
+
+        if (res.first) {
+            val newlyCreated = repository.members.value.lastOrNull()
+            newlyCreated?.let { newMember ->
+                viewModelScope.launch {
+                    foundationalRoomRepository?.saveMember(newMember)
+                    localMembershipRepository?.insertMember(newMember)
+                }
+            }
+            showNotification(res.second)
+            return Pair(true, newlyCreated)
+        } else {
+            showNotification(res.second)
+            return Pair(false, null)
+        }
+    }
+
     fun addNewMember(
         name: String,
         phone: String,
@@ -430,17 +488,14 @@ class GymViewModel(
         branchId: String,
         gender: String
     ) {
-        val res = repository.addMember(name, phone, email, plan, branchId, gender)
-        if (res.first) {
-            localMembershipRepository?.let { localRepo ->
-                viewModelScope.launch {
-                    repository.members.value.lastOrNull()?.let { newMember ->
-                        localRepo.insertMember(newMember)
-                    }
-                }
-            }
-        }
-        showNotification(res.second)
+        onboardNewMember(
+            fullName = name,
+            phone = phone,
+            email = email,
+            plan = plan,
+            branchId = branchId,
+            gender = gender
+        )
     }
 
     fun addNewLead(

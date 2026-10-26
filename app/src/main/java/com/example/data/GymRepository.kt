@@ -7,6 +7,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -2094,7 +2095,12 @@ class GymRepository {
         email: String,
         plan: MembershipPlan,
         branchId: String,
-        gender: String = "Male"
+        gender: String = "Male",
+        emergencyContact: String = "",
+        whatsappConsent: Boolean = true,
+        assignedTrainerId: String? = null,
+        assignedTrainerName: String? = null,
+        startDate: String? = null
     ): Pair<Boolean, String> {
         val orgId = _currentUser.value.orgId
         val quotaCheck = canAddMember(orgId)
@@ -2102,12 +2108,22 @@ class GymRepository {
             return quotaCheck
         }
 
-        val nextId = "mem_" + (System.currentTimeMillis() % 10000)
+        val nextId = "mem_" + (System.currentTimeMillis() % 100000)
         val nextCode = "INF-" + (1000 + _members.value.size + 1)
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val today = sdf.format(Date())
-        val expiryMillis = System.currentTimeMillis() + (plan.durationDays * 24L * 60 * 60 * 1000)
-        val expiry = sdf.format(Date(expiryMillis))
+        val start = startDate?.ifBlank { today } ?: today
+
+        val startCal = Calendar.getInstance().apply {
+            try {
+                val parsed = sdf.parse(start)
+                if (parsed != null) time = parsed
+            } catch (e: Exception) {
+                time = Date()
+            }
+        }
+        startCal.add(Calendar.DAY_OF_YEAR, plan.durationDays)
+        val expiry = sdf.format(startCal.time)
 
         val newMember = Member(
             id = nextId,
@@ -2121,12 +2137,25 @@ class GymRepository {
             planId = plan.id,
             planName = plan.name,
             storedStatus = MembershipStatus.ACTIVE,
-            startDate = today,
+            startDate = start,
             expiryDate = expiry,
             balanceDue = 0.0,
-            gender = gender
+            assignedTrainerId = assignedTrainerId,
+            assignedTrainerName = assignedTrainerName,
+            gender = gender,
+            emergencyContact = emergencyContact,
+            whatsappConsent = whatsappConsent
         )
         _members.value = _members.value + newMember
+
+        if (!assignedTrainerId.isNullOrBlank()) {
+            _trainers.value = _trainers.value.map { trainer ->
+                if (trainer.id == assignedTrainerId) {
+                    val count = _members.value.count { it.assignedTrainerId == trainer.id }
+                    trainer.copy(assignedMembersCount = count)
+                } else trainer
+            }
+        }
 
         val inv = Invoice(
             id = "inv_" + UUID.randomUUID().toString().take(6),

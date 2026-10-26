@@ -53,7 +53,7 @@ fun MembersScreen(viewModel: GymViewModel) {
     Scaffold(
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = { viewModel.navigateTo(GymNavDestination.MEMBER_ONBOARDING) },
                 icon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
                 text = { Text("Add Member") },
                 modifier = Modifier.testTag("add_member_fab"),
